@@ -1,19 +1,6 @@
 {
     "games": [
         {
-            "id": "demo",
-            "name": "Demo 示例（验证链路）",
-            "dlls": [
-                "HotUpdateDemo.dll"
-            ],
-            "entryAssembly": "HotUpdateDemo",
-            "entryClass": "HotUpdateDemo.Hello",
-            "entryMethod": "Run",
-            "exitMethod": "Exit",
-            "scene": "games/demo/main",
-            "label": "games/demo"
-        },
-        {
             "id": "main",
             "name": "我的游戏",
             "dlls": [

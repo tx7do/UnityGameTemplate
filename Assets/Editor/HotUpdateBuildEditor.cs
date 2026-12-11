@@ -58,36 +58,30 @@ namespace EditorTools
         /// <summary>热更程序集源码根目录（assets 路径）。放进这里的 asmdef 自动成为热更程序集。</summary>
         private const string HotSourceRoot = "Assets/Scripts/HotUpdate";
 
-        /// <summary>示例游戏程序集源码目录（放在热更根目录之外，不算正式游戏代码）。</summary>
-        private const string DemoSourceRoot = "Assets/HotUpdateDemo";
-
         /// <summary>
-        /// 把 HotSourceRoot / DemoSourceRoot 下的 asmdef 自动登记为热更程序集，
+        /// 把 HotSourceRoot 下的 asmdef 自动登记为热更程序集，
         /// 省掉新建游戏时手工改 HybridCLR Settings 的一步（新增程序集即时生效）。
         /// </summary>
         private static void SyncHotUpdateAssemblies()
         {
+            if (!AssetDatabase.IsValidFolder(HotSourceRoot))
+            {
+                return;
+            }
+
             var assets = new List<UnityEditorInternal.AssemblyDefinitionAsset>();
             var names = new List<string>();
-            foreach (var root in new[] { HotSourceRoot, DemoSourceRoot })
+            foreach (var guid in AssetDatabase.FindAssets("t:AssemblyDefinitionAsset", new[] { HotSourceRoot }))
             {
-                if (!AssetDatabase.IsValidFolder(root))
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var asset = AssetDatabase.LoadAssetAtPath<UnityEditorInternal.AssemblyDefinitionAsset>(path);
+                if (asset == null)
                 {
                     continue;
                 }
 
-                foreach (var guid in AssetDatabase.FindAssets("t:AssemblyDefinitionAsset", new[] { root }))
-                {
-                    var path = AssetDatabase.GUIDToAssetPath(guid);
-                    var asset = AssetDatabase.LoadAssetAtPath<UnityEditorInternal.AssemblyDefinitionAsset>(path);
-                    if (asset == null)
-                    {
-                        continue;
-                    }
-
-                    assets.Add(asset);
-                    names.Add(Path.GetFileNameWithoutExtension(path));
-                }
+                assets.Add(asset);
+                names.Add(Path.GetFileNameWithoutExtension(path));
             }
 
             if (assets.Count == 0)
@@ -384,7 +378,7 @@ namespace EditorTools
             {
                 throw new FileNotFoundException(
                     $"游戏清单定义不存在: {GamesDefinitionPath}\n" +
-                    "请创建该文件并声明至少一个游戏（参考模板自带的 demo 条目）。");
+                    "请创建该文件并声明至少一个游戏（菜单 Game/新建游戏… 可自动生成）。");
             }
 
             var file = JsonUtility.FromJson<GameDefinitionFile>(File.ReadAllText(path));

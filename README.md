@@ -2,7 +2,7 @@
 
 基于 Unity 6 + HybridCLR + Addressables 的**可直接开工**的游戏框架。
 
-拿到手就是一个能进游戏、能存档、能放音效、能热更的项目；`Assets/Scripts/HotUpdate/Game/` 里全是你的代码，
+拿到手就是一个能进游戏、能存档、能放音效、能热更的项目；`Assets/Scripts/HotUpdate/` 里全是你的代码，
 改完重新打包就能推给玩家，不用重发主包。
 
 > 骨架来自 [UnityHybridClrTemplate](https://github.com/tx7do/UnityHybridClrTemplate) 的容器模型：
@@ -30,6 +30,7 @@ python tools/new_game.py mygame "我的游戏"   # 或 Unity 菜单 Game/新建�
 | BGM/音效（带缓存、跨场景常驻） | `Assets/Scripts/HotUpdate/Game/AudioManager.cs` |
 | 暂停（含切后台） | `Assets/Scripts/HotUpdate/Game/GamePause.cs` |
 | 公共层（所有游戏共用的代码） | `Assets/Scripts/HotUpdate/Games/Shared/` |
+| 场景内容探针（验证热更闭环，可删） | `Assets/Scripts/HotUpdate/Game/SceneProbe.cs`、`SmokeProbe.cs` |
 | 新建游戏脚手架 | `tools/new_game.py`、菜单 `Game/新建游戏…` |
 | 出包 / 存档目录 / 日志目录 | 菜单 `Game/…` |
 
@@ -51,8 +52,7 @@ Assets/
 ├── AddressableAssets/
 │   ├── Games/<gameId>/         ← 该游戏的场景/预制体/音频（自动打 label）
 │   └── Scenes/SampleScene      ← Bootstrap 场景
-├── HotUpdate/games.json        ← 游戏清单
-└── HotUpdateDemo/              ← 示例游戏（链路验证用，可删）
+└── HotUpdate/games.json        ← 游戏清单
 ```
 
 资源放进 `Games/<gameId>/` 就会被自动标记为 Addressable，地址 `games/<gameId>/<相对路径>`，

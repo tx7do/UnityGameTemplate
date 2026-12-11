@@ -1,0 +1,33 @@
+using UnityEngine;
+
+namespace HotUpdate.Game
+{
+    /// <summary>
+    /// 冒烟验证用组件：挂在 Addressable 预制体上，证明热更程序集的脚本能被远程资源正确还原。
+    ///
+    /// 有自己的玩法后可以删掉（连同 HotUpdate.Game.SceneProbe）。
+    /// </summary>
+    public class SmokeProbe : MonoBehaviour
+    {
+        private void Start()
+        {
+            var renderer = GetComponent<Renderer>();
+            if (renderer != null)
+            {
+                renderer.material.color = new Color(0.25f, 0.75f, 1f);
+            }
+
+            Debug.Log($"[SmokeProbe] 热更组件启动 @ {name}");
+        }
+
+        private void Update()
+        {
+            transform.Rotate(Vector3.up, 45f * Time.deltaTime);
+
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                GameMain.ReturnToHall();
+            }
+        }
+    }
+}

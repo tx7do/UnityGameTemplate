@@ -37,14 +37,28 @@ python tools/serve_hotupdate.py
 
 客户端固定走 `127.0.0.1:8080` 并绕过系统代理，不会被 Clash 之类劫持。
 
-## 7. 跑通示例
+## 7. 跑通初始场景
 
-Play `Assets/AddressableAssets/Scenes/SampleScene.unity`，应该看到进度面板 → 进入 demo 场景看到橙色方块。
-日志里应出现 `Hello, World`。
+Play `Assets/AddressableAssets/Scenes/SampleScene.unity`，应该看到进度面板 → 自动进入 Main 场景，
+中间出现一个旋转的蓝色方块。
 
-跑通说明代码热更、资源热更、按游戏下载三条链路都正常。
+日志里应出现：
 
-## 8. 换成你的游戏
+```
+[GameMain] 游戏初始化
+[SceneProbe] 热更预制体实例化成功
+[SmokeProbe] 热更组件启动
+```
+
+跑通说明代码热更、资源热更、按游戏下载三条链路都正常。按 Esc 可回到大厅流程。
+
+确认没问题后，把 `SceneProbe`/`SmokeProbe`/`Probe.prefab` 换成自己的玩法即可。
+
+## 8. 加一个游戏
+
+初始清单只有 `main` 一条，可以直接在 `Assets/Scripts/HotUpdate/Games/` 下写玩法。
+
+要加第二个游戏（变成游戏大厅矩阵形态）：
 
 ```bash
 python tools/new_game.py mygame "我的游戏"
@@ -57,9 +71,6 @@ python tools/new_game.py mygame "我的游戏"
 - `Assets/HotUpdate/games.json` 追加一条记录（自动登记为热更程序集）
 
 打开那个场景摆点东西，在 `GameEntry.Run()` 里写初始化，然后打包。
-
-想只留自己的游戏：把 `games.json` 里的 `demo` 条目删掉，`Assets/HotUpdateDemo/` 和
-`Assets/AddressableAssets/Prefabs/DemoCube.prefab` 一并删除即可。
 
 ## 9. 出包验证
 

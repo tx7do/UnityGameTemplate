@@ -31,9 +31,9 @@
 │  6. Addressables.LoadSceneAsync(该游戏入口场景)                        │
 └──────────────────────────────────────────────────────────────────────┘
                               ↓
-┌─ 子游戏场景 (Addressable远程资源，如 games/demo/main) ────────────────┐
-│  DemoSceneLoader → InstantiateAsync("games/demo/cube")               │
-│    → 预制体上挂热更程序集的 DemoCubeController                         │
+┌─ 子游戏场景 (Addressable远程资源，如 games/main/Scenes/Main) ──────────┐
+│  SceneProbe → InstantiateAsync("games/main/Scenes/Probe")            │
+│    → 预制体上挂热更程序集的 SmokeProbe                                 │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -104,7 +104,7 @@ GameRuntime.RequestReturnToHall();   // 返回 false = 没有容器接管
    - `Addressables.UnloadSceneAsync` 的 `autoReleaseHandle` **默认是 true**，不要对返回句柄再 Release
 3. 重跑容器流程：矩阵形态回到大厅（状态刷新），单游戏形态重新进入该游戏
 
-示例：`DemoCubeController` 里按 Esc 触发返回；`Hello.Exit()` 演示退出方法约定。
+示例：`SmokeProbe` 里按 Esc 触发返回；`GameMain.Exit()` 是退出方法约定。
 
 ---
 
@@ -147,14 +147,14 @@ HotUpdate / Addressables / 0. Setup Addressables Settings
 {
     "games": [
         {
-            "id": "demo",
-            "name": "Demo 小游戏",
-            "dlls": ["HotUpdate.dll"],
+            "id": "main",
+            "name": "我的游戏",
+            "dlls": ["Hot.Game.Shared.dll", "HotUpdate.dll"],
             "entryAssembly": "HotUpdate",
-            "entryClass": "HotUpdate.Hello",
+            "entryClass": "HotUpdate.Game.GameMain",
             "entryMethod": "Run",
-            "scene": "games/demo/main",
-            "label": "games/demo"
+            "scene": "games/main/Scenes/Main",
+            "label": "games/main"
         }
     ]
 }
@@ -162,7 +162,7 @@ HotUpdate / Addressables / 0. Setup Addressables Settings
 
 - `dlls`：该游戏依赖的全部热更程序集（含公共程序集），**按依赖序**排列
 - `dlls` 中的程序集必须已加入 HybridCLR Settings 的 `hotUpdateAssemblyDefinitions`
-  （`Assets/Scripts/HotUpdate/` 与 `Assets/HotUpdateDemo/` 下的 asmdef 由打包工具自动登记，无需手改）
+  （`Assets/Scripts/HotUpdate/` 下的 asmdef 由打包工具自动登记，无需手改）
 - `scene` / `label`：必须与该游戏资源的 Addressable 地址/label 对应
 
 ### 步骤 1：代码热更打包
@@ -183,8 +183,8 @@ HotUpdate / 1. Build HotUpdate Package (一键打包)
 HotUpdate / Addressables / 2. Build Addressables (一键打包资源)
 ```
 
-自动将 DemoCube/MainMenu 标记为 Addressable（地址 `games/demo/*`，label `games/demo`），
-并把 `Assets/AddressableAssets/Games/<gameId>/` 下的资源按目录批量打 label → 构建 →
+把 `Assets/AddressableAssets/Games/<gameId>/` 下的资源按目录批量打 label
+（地址 `games/<gameId>/*`，label `games/<gameId>`）→ 构建 →
 拷贝到 `HybridCLRData/ServerOutput/Addressables/[平台]/`。
 
 ### 步骤 3：启动服务器
@@ -203,11 +203,11 @@ Play 场景，PatchUI 显示进度；单游戏形态日志示例：
 [GameBootstrap] ② 获取游戏注册表
 [GameUpdateManager] 远程注册表: 1 个游戏 (version=20261030180442)
 [GameBootstrap] ⑤ 单游戏形态，自动进入
-[GameBootstrap] [demo] 发现新版本 20261030180442，开始下载
+[GameBootstrap] [main] 发现新版本 20261030180442，开始下载
 [GameUpdateManager] MD5 校验通过: HotUpdate.dll
-[GameBootstrap] [demo] 资源就绪
-[DemoSceneLoader] DemoCube 实例化成功（热更代码+资源协同验证）
-[DemoCube] 热更组件启动 @ DemoCube(Clone)，旋转速度=90°/s
+[GameBootstrap] [main] 资源就绪
+[SceneProbe] 热更预制体实例化成功
+[SmokeProbe] 热更组件启动 @ Probe(Clone)
 ```
 
 矩阵形态则显示"游戏大厅"（每个游戏一行，标注 待下载/可更新/已就绪），点击后进入。
@@ -218,21 +218,21 @@ Play 场景，PatchUI 显示进度；单游戏形态日志示例：
 
 ### 验证代码热更
 
-1. 修改 `Hello.cs` 的日志文本
+1. 修改 `GameMain.cs` 的日志文本
 2. 执行 `HotUpdate/1. Build HotUpdate Package`
 3. 重启 Python 服务器
 4. 启动客户端 → 自动下载新 DLL → 显示新文本
 
 ### 验证资源热更
 
-1. 修改 `DemoCube.prefab` 的颜色/大小/旋转参数（或 `DemoCubeController.cs` 的 `rotateSpeed`）
+1. 修改 `Assets/AddressableAssets/Games/main/Scenes/Probe.prefab` 的颜色/大小，或 `SmokeProbe.cs` 的旋转速度
 2. 执行 `HotUpdate/Addressables/2. Build Addressables`
 3. 重启 Python 服务器
 4. 启动客户端 → 自动下载新资源 → 观察新效果
 
 ### 验证矩阵形态
 
-1. 在 `Assets/HotUpdate/games.json` 里复制 demo 条目改成 `id: "second"`（可复用同一套 DLL/场景）
+1. `python tools/new_game.py second "第二个游戏"`（或在 `games.json` 里复制条目改成 `id: "second"` 复用同一套 DLL/场景）
 2. 重新执行 `HotUpdate/1. Build HotUpdate Package`（或只 `6. Generate Server Output`）
 3. 启动客户端 → 应显示「游戏大厅」而不是自动进入
 4. 删回一条 → 重新打包 → 又变回自动进入
@@ -301,7 +301,7 @@ python tools/new_game.py <gameId> "显示名"
 
 **PlayMode（端到端冒烟，需先打包并启动服务器）**
 - `HotUpdateFlowSmokeTests` — 清空本地缓存后加载 Bootstrap 场景，断言单游戏形态
-  自动进入：注册表获取 → 按游戏下载（state.json 落盘）→ 进入 MainMenu 且 DemoCube 挂着热更组件
+  自动进入：注册表获取 → 按游戏下载（state.json 落盘）→ 进入 Main 场景且 Probe 挂着热更组件
 
 命令行运行：
 ```
@@ -332,9 +332,9 @@ Unity -batchmode -quit -nographics -projectPath <项目> ^
 玩家侧日志里应出现这几条（Editor 下不会有的）：
 
 ```
-[HotUpdateLoader] 读取已下载的 DLL: ...\Data\games\demo\dlls\HotUpdate.dll
+[HotUpdateLoader] 读取已下载的 DLL: ...\Data\games\main\dlls\HotUpdate.dll
 [HotUpdateLoader] 已加载程序集: HotUpdate
-Hello, World
+[GameMain] 游戏初始化
 ```
 
 Android 额外验证 StreamingAssets 读取路径（AOT 元数据 + 内置 DLL 走 UnityWebRequest）。
@@ -349,17 +349,15 @@ Android 额外验证 StreamingAssets 读取路径（AOT 元数据 + 内置 DLL �
 │   ├── Editor/
 │   │   ├── HotUpdateBuildEditor.cs       ← 代码打包 + games.json 注册表生成
 │   │   ├── HotUpdateCacheMenu.cs         ← 清本地缓存（模拟首次安装）
+│   │   ├── GameDevEditor.cs              ← 新建游戏 / 出包 / 打开存档与日志目录
+│   │   ├── EditorInputDialog.cs          ← 输入弹窗
 │   │   ├── AddressablesSetupEditor.cs    ← Addressables初始化
 │   │   └── AddressablesBuildEditor.cs    ← Addressables打包（按游戏打 label）
 │   ├── HotUpdate/
 │   │   └── games.json                    ← 游戏清单定义（开发者维护）
-│   ├── HotUpdateDemo/                    ← 示例游戏程序集（可删）
 │   ├── AddressableAssets/
 │   │   ├── Games/<gameId>/               ← 各游戏资源（打包自动打 label）
-│   │   ├── Prefabs/DemoCube.prefab       ← demo 资源(label: games/demo)
-│   │   └── Scenes/
-│   │       ├── SampleScene.unity         ← Bootstrap场景(打进主包)
-│   │       └── MainMenu.unity            ← demo 入口场景(address: games/demo/main)
+│   │   └── Scenes/SampleScene.unity      ← Bootstrap场景(打进主包)
 │   ├── Resources/HotUpdateConfig.asset   ← 部署配置
 │   ├── Scripts/
 │   │   ├── Main/
@@ -368,10 +366,9 @@ Android 额外验证 StreamingAssets 读取路径（AOT 元数据 + 内置 DLL �
 │   │   │   ├── UI/                          ← PatchUI + GameHallUI + UiBuilder
 │   │   │   ├── Config/HotUpdateConfig.cs
 │   │   │   ├── HybridCLR/HybridClrManager.cs
-│   │   │   ├── HotUpdateLoader.cs           ← 按游戏加载程序集 + 入口调用
-│   │   │   └── DemoSceneLoader.cs
+│   │   │   └── HotUpdateLoader.cs           ← 按游戏加载程序集 + 入口调用
 │   │   ├── HotUpdate/
-│   │   │   ├── Game/                        ← 你的游戏逻辑（入口/流程/存档/音频）
+│   │   │   ├── Game/                        ← 你的游戏逻辑（入口/流程/存档/音频/探针）
 │   │   │   └── Games/Shared/                ← 公共热更层（各游戏共用）
 │   │   └── Common/Utilities/                ← CryptoUtils / VersionUtils
 │   ├── StreamingAssets/                     ← (打包生成)
@@ -399,12 +396,11 @@ Android 额外验证 StreamingAssets 读取路径（AOT 元数据 + 内置 DLL �
 | `Remote.BuildPath` | `ServerData/[BuildTarget]` | 构建输出目录 |
 | `Remote.LoadPath` | `<serverBaseUrl>/Addressables/[BuildTarget]` | 运行时加载URL |
 
-### demo 游戏的地址映射
+### 资源地址映射
 
-| 资源 | 地址 | label | 用途 |
-|------|------|-------|------|
-| `DemoCube.prefab` | `games/demo/cube` | `games/demo` | DemoSceneLoader 实例化 |
-| `MainMenu.unity` | `games/demo/main` | `games/demo` | 入口场景（games.json 的 scene 字段） |
+`Assets/AddressableAssets/Games/<gameId>/` 下的资源在打包时按目录自动生成地址与 label：
+地址 `games/<gameId>/<相对路径>`（去扩展名），label `games/<gameId>`。
+`games.json` 的 `scene` 填地址，`label` 填同一个 label。
 
 ### 切换到正式 CDN
 
@@ -452,10 +448,10 @@ Android 额外验证 StreamingAssets 读取路径（AOT 元数据 + 内置 DLL �
 场景必须在 `Assets/AddressableAssets/Games/<gameId>/` 下、且执行过 `HotUpdate/Addressables/2. Build Addressables`。
 `games.json` 的 `scene` 写的是地址不是文件路径，形如 `games/<gameId>/Scenes/Main`。
 
-### Q: DemoCube 加载后看不到
+### Q: Probe 加载后看不到
 
-- 检查摄像机位置和朝向（MainMenu 的 Main Camera 在原点）
-- DemoCube 实例化在 z=5 位置，摄像机应该能看到
+- 检查摄像机位置和朝向（Main 场景的 Main Camera 在 z=-10）
+- Probe 实例化在 z=5 位置，摄像机应该能看到
 
 ### Q: 进入第二个子游戏后，公共程序集的改动没生效
 

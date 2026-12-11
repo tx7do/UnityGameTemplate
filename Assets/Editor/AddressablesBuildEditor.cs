@@ -11,11 +11,9 @@ namespace EditorTools
     /// Addressables 资源打包工具。
     ///
     /// 自动完成以下操作：
-    /// 1. 将 DemoCube 预制体和 MainMenu 场景标记为 Addressable 并打上 demo 游戏的 label
-    ///    - DemoCube → 地址 "games/demo/cube"，label "games/demo"
-    ///    - MainMenu → 地址 "games/demo/main"，label "games/demo"
-    ///    （地址与 label 与 Assets/HotUpdate/games.json 中 demo 游戏的定义对应；
-    ///      新增子游戏时为它的资源打各自的 label，实现按游戏下载）
+    /// 1. 把 Assets/AddressableAssets/Games/&lt;gameId&gt;/ 下的资源批量标记为 Addressable
+    ///    （地址 "games/&lt;gameId&gt;/&lt;相对路径&gt;"，label "games/&lt;gameId&gt;"，
+    ///      与 games.json 的 scene/label 对应，新增游戏不用改本文件）
     /// 2. 构建 Addressables（New Build → Packed Mode）
     /// 3. 拷贝构建产物到 Python 服务器目录
     ///    ServerData/[BuildTarget] → HybridCLRData/ServerOutput/Addressables/[BuildTarget]
@@ -30,21 +28,6 @@ namespace EditorTools
         private const string MenuRoot = "HotUpdate/Addressables/";
 
         // ── 资源路径常量 ──────────────────────────────────────────
-
-        /// <summary>DemoCube 预制体路径</summary>
-        private const string DemoCubePath = "Assets/AddressableAssets/Prefabs/DemoCube.prefab";
-
-        /// <summary>MainMenu 场景路径</summary>
-        private const string MainMenuScenePath = "Assets/AddressableAssets/Scenes/MainMenu.unity";
-
-        /// <summary>DemoCube 的 Addressable 地址（games.json 中 demo 的资源）</summary>
-        private const string DemoCubeAddress = "games/demo/cube";
-
-        /// <summary>MainMenu 的 Addressable 地址（games.json 中 demo 的入口场景）</summary>
-        private const string MainMenuAddress = "games/demo/main";
-
-        /// <summary>demo 游戏的资源 label（运行时按此 label 预下载）</summary>
-        private const string DemoLabel = "games/demo";
 
         /// <summary>默认 Group 名称（生产项目建议每个子游戏独立 Group，模板保持单 Group 演示机制）</summary>
         private const string DefaultGroupName = "Default Local Group";
@@ -108,7 +91,7 @@ namespace EditorTools
         }
 
         /// <summary>
-        /// 将 DemoCube 和 MainMenu 标记为 Addressable。
+        /// 按目录约定把各游戏资源标记为 Addressable。
         /// </summary>
         [MenuItem(MenuRoot + "3. Mark Assets as Addressable", priority = 11)]
         public static void MarkAssetsMenuItem()
@@ -156,21 +139,14 @@ namespace EditorTools
                 group = settings.CreateGroup(DefaultGroupName, false, false, true, null);
             }
 
-            // 标记 DemoCube
-            MarkAsset(settings, group, DemoCubePath, DemoCubeAddress, DemoLabel);
-
-            // 标记 MainMenu 场景
-            MarkAsset(settings, group, MainMenuScenePath, MainMenuAddress, DemoLabel);
-
-            // 正式游戏的资源按目录约定批量打 label（地址 = 相对 Assets/AddressableAssets 的路径去掉扩展名，
-            // label = games/<目录名>），与 games.json 的 scene/label 对应，新增游戏不用改本文件
+            // 按目录约定批量打 label（地址 = 相对 Games/ 的路径去掉扩展名，label = games/<目录名>）
             MarkGameAssetsByFolder(settings);
 
             settings.SetDirty(AddressableAssetSettings.ModificationEvent.EntryMoved, null, true);
             AssetDatabase.SaveAssets();
         }
 
-        /// <summary>正式游戏资源的根目录（每个子目录 = 一个游戏，目录名 = 游戏 id）。</summary>
+        /// <summary>游戏资源的根目录（每个子目录 = 一个游戏，目录名 = 游戏 id）。</summary>
         private const string GameAssetsRoot = "Assets/AddressableAssets/Games";
 
         /// <summary>
