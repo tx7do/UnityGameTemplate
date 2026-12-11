@@ -1,0 +1,107 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace HotUpdate.Game
+{
+    /// <summary>
+    /// 音效/BGM 播放（挂在 DontDestroyOnLoad 的对象上，跨场景不断）。
+    ///
+    /// 音频资源放进本游戏的 Addressables（label 同其它资源），
+    /// 在游戏入口里 Preload 或首次 Play 时按需加载。
+    /// </summary>
+    public class AudioManager : MonoBehaviour
+    {
+        private static AudioManager _instance;
+
+        private readonly Dictionary<string, AudioClip> _cache = new();
+        private AudioSource _bgm;
+        private AudioSource _sfx;
+
+        [Range(0f, 1f)] public float bgmVolume = 0.6f;
+        [Range(0f, 1f)] public float sfxVolume = 1f;
+
+        public static AudioManager Instance
+        {
+            get
+            {
+                if (_instance == null)
+                {
+                    var go = new GameObject("[AudioManager]");
+                    DontDestroyOnLoad(go);
+                    _instance = go.AddComponent<AudioManager>();
+                }
+
+                return _instance;
+            }
+        }
+
+        private void Awake()
+        {
+            if (_instance != null && _instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            _instance = this;
+            _bgm = gameObject.AddComponent<AudioSource>();
+            _bgm.loop = true;
+            _bgm.playOnAwake = false;
+
+            _sfx = gameObject.AddComponent<AudioSource>();
+            _sfx.playOnAwake = false;
+        }
+
+        /// <summary>预加载音频，避免首次播放卡顿。</summary>
+        public void Preload(string address)
+        {
+            _ = GetClip(address);
+        }
+
+        public void PlayBgm(string address, float fadeSeconds = 0.3f)
+        {
+            var clip = GetClip(address);
+            if (clip == null || (_bgm.clip == clip && _bgm.isPlaying))
+            {
+                return;
+            }
+
+            _bgm.clip = clip;
+            _bgm.volume = bgmVolume;
+            _bgm.Play();
+        }
+
+        public void StopBgm()
+        {
+            _bgm.Stop();
+        }
+
+        public void PlaySfx(string address)
+        {
+            var clip = GetClip(address);
+            if (clip != null)
+            {
+                _sfx.PlayOneShot(clip, sfxVolume);
+            }
+        }
+
+        private AudioClip GetClip(string address)
+        {
+            if (_cache.TryGetValue(address, out var cached))
+            {
+                return cached;
+            }
+
+            var handle = UnityEngine.AddressableAssets.Addressables.LoadAssetAsync<AudioClip>(address);
+            var clip = handle.WaitForCompletion();
+            if (clip == null)
+            {
+                Debug.LogWarning($"[AudioManager] 音频加载失败: {address}");
+                return null;
+            }
+
+            _cache[address] = clip;
+            return clip;
+        }
+    }
+}

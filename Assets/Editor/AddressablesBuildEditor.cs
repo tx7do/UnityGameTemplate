@@ -157,20 +157,67 @@ namespace EditorTools
             }
 
             // 标记 DemoCube
-            MarkAsset(settings, group, DemoCubePath, DemoCubeAddress);
+            MarkAsset(settings, group, DemoCubePath, DemoCubeAddress, DemoLabel);
 
             // 标记 MainMenu 场景
-            MarkAsset(settings, group, MainMenuScenePath, MainMenuAddress);
+            MarkAsset(settings, group, MainMenuScenePath, MainMenuAddress, DemoLabel);
+
+            // 正式游戏的资源按目录约定批量打 label（地址 = 相对 Assets/AddressableAssets 的路径去掉扩展名，
+            // label = games/<目录名>），与 games.json 的 scene/label 对应，新增游戏不用改本文件
+            MarkGameAssetsByFolder(settings);
 
             settings.SetDirty(AddressableAssetSettings.ModificationEvent.EntryMoved, null, true);
             AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>正式游戏资源的根目录（每个子目录 = 一个游戏，目录名 = 游戏 id）。</summary>
+        private const string GameAssetsRoot = "Assets/AddressableAssets/Games";
+
+        /// <summary>
+        /// 按目录约定批量标记正式游戏资源：
+        /// Assets/AddressableAssets/Games/&lt;gameId&gt;/** → 地址 "games/&lt;gameId&gt;/&lt;相对路径&gt;"，label "games/&lt;gameId&gt;"。
+        /// </summary>
+        private static void MarkGameAssetsByFolder(AddressableAssetSettings settings)
+        {
+            if (!AssetDatabase.IsValidFolder(GameAssetsRoot))
+            {
+                return;
+            }
+
+            var group = settings.FindGroup(DefaultGroupName) ??
+                        settings.CreateGroup(DefaultGroupName, false, false, true, null);
+
+            foreach (var gameDir in AssetDatabase.GetSubFolders(GameAssetsRoot))
+            {
+                var gameId = Path.GetFileName(gameDir.TrimEnd('/', '\\'));
+                var label = $"games/{gameId}";
+
+                foreach (var guid in AssetDatabase.FindAssets(string.Empty, new[] { gameDir }))
+                {
+                    var path = AssetDatabase.GUIDToAssetPath(guid);
+                    if (AssetDatabase.IsValidFolder(path))
+                    {
+                        continue;
+                    }
+
+                    var ext = Path.GetExtension(path);
+                    if (ext == ".meta")
+                    {
+                        continue;
+                    }
+
+                    var relative = path.Substring(GameAssetsRoot.Length + 1).Replace('\\', '/');
+                    var address = $"games/{Path.ChangeExtension(relative, null)}";
+                    MarkAsset(settings, group, path, address, label);
+                }
+            }
         }
 
         /// <summary>
         /// 标记单个资源为 Addressable，并打上其所属游戏的 label。
         /// </summary>
         private static void MarkAsset(AddressableAssetSettings settings,
-            AddressableAssetGroup group, string assetPath, string address)
+            AddressableAssetGroup group, string assetPath, string address, string label)
         {
             var guid = AssetDatabase.AssetPathToGUID(assetPath);
             if (string.IsNullOrEmpty(guid))
@@ -181,13 +228,13 @@ namespace EditorTools
 
             var entry = settings.CreateOrMoveEntry(guid, group, false);
             entry.address = address;
-            if (!settings.GetLabels().Contains(DemoLabel))
+            if (!settings.GetLabels().Contains(label))
             {
-                settings.AddLabel(DemoLabel);
+                settings.AddLabel(label);
             }
 
-            entry.SetLabel(DemoLabel, true);
-            Debug.Log($"标记 Addressable: {address} → {assetPath} (label: {DemoLabel})");
+            entry.SetLabel(label, true);
+            Debug.Log($"标记 Addressable: {address} → {assetPath} (label: {label})");
         }
 
         /// <summary>

@@ -1,6 +1,6 @@
 {
     "name": "HotUpdate",
-    "rootNamespace": "",
+    "rootNamespace": "HotUpdate",
     "references": [
         "Common",
         "Unity.Addressables",

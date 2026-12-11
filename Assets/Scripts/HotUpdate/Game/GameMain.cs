@@ -1,0 +1,69 @@
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace HotUpdate.Game
+{
+    /// <summary>
+    /// 你的游戏入口（games.json 里 entryClass = "HotUpdate.Game.GameMain"、entryMethod = "Run"）。
+    ///
+    /// 容器在热更 DLL 加载完成、资源预下载完成后调用 Run()，紧接着加载入口场景。
+    /// 此时热更程序集已全部就绪，可以直接写正式游戏逻辑。
+    ///
+    /// 约定：
+    /// - Run() / Exit() 必须是 public static，签名无参。
+    /// - Run() 里不要写"加载入口场景"的代码，容器会负责；这里只做初始化。
+    /// - 需要常驻的逻辑（服务连接、存档加载、全局对象）可以在这里创建 DontDestroyOnLoad 对象。
+    /// - 返回大厅用 GameRuntime.RequestReturnToHall()，见 Exit() 注释。
+    /// </summary>
+    public static class GameMain
+    {
+        private static bool _initialized;
+
+        /// <summary>游戏入口：DLL 加载完成、进入场景之前调用一次。</summary>
+        public static void Run()
+        {
+            if (_initialized)
+            {
+                return;
+            }
+
+            _initialized = true;
+            Application.targetFrameRate = 60;
+
+            // 在这里初始化你的游戏：读存档、连服务器、预热对象池、注册系统……
+            Debug.Log("[GameMain] 游戏初始化");
+
+            // 示例：进入场景后订阅场景就绪，拿到场景里的对象做后续布置
+            SceneManager.sceneLoaded += OnSceneLoaded;
+        }
+
+        /// <summary>
+        /// 退出入口（games.json 的 exitMethod，缺省按 "Exit" 约定查找）。
+        /// 返回大厅 / 切到别的游戏时由容器调用，用于释放本游戏占用的运行期资源。
+        /// </summary>
+        public static void Exit()
+        {
+            if (!_initialized)
+            {
+                return;
+            }
+
+            _initialized = false;
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+
+            // 在这里释放：取消订阅、停协程、断连接、回存进度……
+            Debug.Log("[GameMain] 游戏退出，释放资源");
+        }
+
+        /// <summary>返回大厅（矩阵形态回到游戏列表，单游戏形态重新进入本游戏）。</summary>
+        public static void ReturnToHall()
+        {
+            Common.GameModule.GameRuntime.RequestReturnToHall();
+        }
+
+        private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            Debug.Log($"[GameMain] 场景已加载: {scene.name}");
+        }
+    }
+}

@@ -1,7 +1,13 @@
-﻿using UnityEngine;
+using UnityEngine;
 
-namespace HotUpdate
+namespace HotUpdateDemo
 {
+    /// <summary>
+    /// 示例入口：验证「代码热更 + 资源热更」闭环能跑通。
+    ///
+    /// 你的正式游戏用 HotUpdate.Game.GameMain，示例游戏在 games.json 里单列一条 demo 记录，
+    /// 确认整条链路正常后可以把它从清单里删掉（或保留当参考）。
+    /// </summary>
     public class Hello
     {
         public static void Run()

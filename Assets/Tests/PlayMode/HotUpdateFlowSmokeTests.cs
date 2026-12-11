@@ -9,8 +9,11 @@ namespace PlayModeTests
 {
     /// <summary>
     /// 端到端冒烟测试：清空本地缓存后加载 Bootstrap 场景，
-    /// 断言容器流程走完（单游戏形态自动进入）：games.json 获取 → 按游戏下载 →
-    /// 热更入口执行 → 进入 games/demo/main 场景且 DemoCube（热更组件）实例化成功。
+    /// 断言容器流程走完：games.json 获取 → 显示游戏大厅 → 点击 demo →
+    /// 按游戏下载 → 热更入口执行 → 进入 games/demo/main 场景且 DemoCube（热更组件）实例化成功。
+    ///
+    /// 模板清单有 2 条（demo + main），所以走矩阵/大厅分支；清单只剩 1 条时会自动进入，
+    /// 本测试会在「等待大厅」一步超时——把用例改成跳过点击即可。
     ///
     /// 运行前必须先打包（代码 + Addressables）并启动 tools/serve_hotupdate.py。
     /// </summary>
@@ -30,7 +33,19 @@ namespace PlayModeTests
             SceneManager.LoadScene("Assets/AddressableAssets/Scenes/SampleScene.unity", LoadSceneMode.Single);
             yield return null;
 
-            var deadline = Time.realtimeSinceStartup + 90f;
+            // 等待大厅出现（矩阵形态）
+            var deadline = Time.realtimeSinceStartup + 60f;
+            GameObject demoButton = null;
+            while (Time.realtimeSinceStartup < deadline && demoButton == null)
+            {
+                demoButton = GameObject.Find("Game_demo");
+                yield return null;
+            }
+
+            Assert.NotNull(demoButton, "GameBootstrap 未在 60s 内显示游戏大厅，流程卡住或失败，详见日志");
+            demoButton.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+
+            deadline = Time.realtimeSinceStartup + 90f;
             while (Time.realtimeSinceStartup < deadline
                    && SceneManager.GetActiveScene().name != "MainMenu")
             {

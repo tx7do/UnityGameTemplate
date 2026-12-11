@@ -2,16 +2,30 @@
     "games": [
         {
             "id": "demo",
-            "name": "Demo 小游戏",
+            "name": "Demo 示例（验证链路）",
             "dlls": [
-                "HotUpdate.dll"
+                "HotUpdateDemo.dll"
             ],
-            "entryAssembly": "HotUpdate",
-            "entryClass": "HotUpdate.Hello",
+            "entryAssembly": "HotUpdateDemo",
+            "entryClass": "HotUpdateDemo.Hello",
             "entryMethod": "Run",
             "exitMethod": "Exit",
             "scene": "games/demo/main",
             "label": "games/demo"
+        },
+        {
+            "id": "main",
+            "name": "我的游戏",
+            "dlls": [
+                "Hot.Game.Shared.dll",
+                "HotUpdate.dll"
+            ],
+            "entryAssembly": "HotUpdate",
+            "entryClass": "HotUpdate.Game.GameMain",
+            "entryMethod": "Run",
+            "exitMethod": "Exit",
+            "scene": "games/main/Scenes/Main",
+            "label": "games/main"
         }
     ]
 }

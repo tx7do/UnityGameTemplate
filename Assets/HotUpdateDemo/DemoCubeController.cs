@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace HotUpdate
+namespace HotUpdateDemo
 {
     /// <summary>
     /// 示例热更组件：挂在 DemoCube 预制体上。
@@ -26,21 +26,17 @@ namespace HotUpdate
             _startPos = transform.position;
             Debug.Log($"[DemoCube] 热更组件启动 @ {name}，旋转速度={rotateSpeed}°/s");
 
-            // 修改材质颜色，让远程热更的效果可见
             var renderer = GetComponent<Renderer>();
             if (renderer != null)
             {
-                // 用一个醒目的颜色标识「这是热更加载的实例」
-                renderer.material.color = new Color(1f, 0.4f, 0f); // 橙色
+                renderer.material.color = new Color(1f, 0.4f, 0f); // 橙色：标识远程热更的实例
             }
         }
 
         private void Update()
         {
-            // 旋转
             transform.Rotate(Vector3.up, rotateSpeed * Time.deltaTime);
 
-            // 上下浮动
             var yOffset = Mathf.Sin(Time.time * floatSpeed) * floatAmplitude;
             transform.position = _startPos + new Vector3(0f, yOffset, 0f);
 

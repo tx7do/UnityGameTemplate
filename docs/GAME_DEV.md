@@ -1,0 +1,107 @@
+# 玩法开发约定
+
+框架已经处理了容器、热更、下载和场景加载，写玩法时只需要守住下面几条。
+
+## 代码放在哪
+
+| 内容 | 放哪 | 为什么 |
+|------|------|--------|
+| 你的玩法 | `Assets/Scripts/HotUpdate/Games/<GameName>/` | 独立程序集，可热更 |
+| 全局逻辑（入口、存档、音频、UI 基类） | `Assets/Scripts/HotUpdate/Game/` | 所有游戏共用 |
+| 多个游戏共用的东西 | `Assets/Scripts/HotUpdate/Games/Shared/` | 只下载一次 |
+| 容器/热更机制 | `Assets/Scripts/Main/` | 基本不用动 |
+
+`Assets/Scripts/HotUpdate/` 下的 asmdef 会被打包工具自动登记为热更程序集，新建程序集不用手改 Settings。
+
+## 资源放在哪
+
+```
+Assets/AddressableAssets/Games/<gameId>/
+├── Scenes/     ← 入口场景 Main.unity、关卡场景
+├── Prefabs/
+└── Audio/
+```
+
+打包时按目录自动标记 Addressable：地址 `games/<gameId>/<相对路径>`，label `games/<gameId>`。
+场景在代码里按地址加载，别用 `SceneManager.LoadScene("名字")`——那样打包后找不到。
+
+游戏外的资源（Bootstrap 场景、主包 UI）放 `Assets/AddressableAssets/` 其它目录，不进 label。
+
+## 入口与退出
+
+`GameMain.Run()` 在 DLL 加载完成、资源预下载完成后调用一次，紧接着加载入口场景。
+`GameMain.Exit()` 在返回大厅/切游戏时调用。
+
+在 `Run()` 里做的事：
+
+- 读存档（`SaveSystem.Load<T>`）
+- 初始化全局系统、预热对象池
+- 订阅 `SceneManager.sceneLoaded`
+- 播放 BGM（`AudioManager.Instance.PlayBgm`）
+
+在 `Exit()` 里对称地释放：取消订阅、停协程、断连接、回存进度。
+
+两者都要幂等——`Exit()` 可能在没初始化过的情况下被调到。
+
+## 关卡切换
+
+用 `GameFlow.LoadLevel("games/<gameId>/Levels/Level1")`，它会 Additive 加载新场景、
+卸载旧场景、切换 ActiveScene，并挡住重入。重开用 `GameFlow.Restart()`。
+
+入口场景本身由容器加载，不要自己再加载一次。
+
+## 返回大厅 / 退出到主界面
+
+```csharp
+HotUpdate.Game.GameMain.ReturnToHall();
+```
+
+单游戏形态下等价于重进本游戏，矩阵形态下回到游戏列表。
+
+## 暂停
+
+`GamePause.Pause()` / `Resume()` / `Toggle()`，切后台自动暂停、回前台不自动恢复。
+依赖 `Time.deltaTime` 的逻辑会自动停；用 `unscaledDeltaTime` 的（动画 UI 等）要自己判断 `GamePause.IsPaused`。
+
+## 存档
+
+```csharp
+[Serializable] public class SaveData { public int level; public int coins; }
+
+SaveSystem.Save("slot0", new SaveData { level = 3 });
+var data = SaveSystem.Load<SaveData>("slot0");
+```
+
+写在 `persistentDataPath/save/`，先写临时文件再替换，中途杀进程不会损坏。
+别把存档写进 `StreamingAssets`（只读）。
+
+## 必须知道的坑
+
+**热更脚本不能挂在主包资源上。** 主包预制体引用热更组件，序列化时会丢脚本变 Missing。
+主包资源需要热更行为时：主包放一个空壳组件，运行时把调用转发给热更程序集；
+或者干脆把预制体放进 Addressables（加载晚于 DLL，脚本能正常还原）。
+
+**公共层改了要重启客户端。** 程序集在会话内只加载一次，避免类型身份不一致。
+公共层不要放频繁改动的东西。
+
+**`dlls` 顺序是依赖序。** 新游戏的 dlls 里 `Hot.Game.Shared.dll` 排第一，自己的程序集在后。
+漏了会运行时报找不到类型。
+
+**别在热更代码里引用主包程序集。** 热更侧只能看到 `Common` 和 Unity 包；需要主包能力走
+`Common` 里的接口（参考 `GameRuntime` 的写法）。
+
+**改了资源要重跑 Addressables 打包。** 只跑代码打包的话，远程还是旧资源。
+
+**游戏 id 用小写 + 下划线。** 它同时是目录名、label 和程序集名的一部分，大写容易出跨平台问题。
+
+## 调试
+
+- 编辑器里 DLL 由 Unity 自动加载，不走下载；只有 IL2CPP player 才真正验证热更路径
+- `HotUpdate/8. Clear Local HotUpdate Cache` 模拟首次安装
+- `Game/打开存档目录`、`Game/打开 Player 日志目录`
+- `SampleScene` 上的 `ConsoleToScreen` 会把日志打到屏幕上，真机调试用
+
+## 单元测试
+
+`Assets/Tests` 下有清单契约、版本门禁、MD5 的 EditMode 用例和 PlayMode 冒烟用例。
+改了 `games.json` 结构或版本比较逻辑后跑一遍 `Window → General → Test Runner`。

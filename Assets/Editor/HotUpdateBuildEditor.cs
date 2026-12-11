@@ -55,6 +55,80 @@ namespace EditorTools
         /// <summary>注册表文件名（服务器根目录与 StreamingAssets 各一份）</summary>
         private const string RegistryFileName = "games.json";
 
+        /// <summary>热更程序集源码根目录（assets 路径）。放进这里的 asmdef 自动成为热更程序集。</summary>
+        private const string HotSourceRoot = "Assets/Scripts/HotUpdate";
+
+        /// <summary>示例游戏程序集源码目录（放在热更根目录之外，不算正式游戏代码）。</summary>
+        private const string DemoSourceRoot = "Assets/HotUpdateDemo";
+
+        /// <summary>
+        /// 把 HotSourceRoot / DemoSourceRoot 下的 asmdef 自动登记为热更程序集，
+        /// 省掉新建游戏时手工改 HybridCLR Settings 的一步（新增程序集即时生效）。
+        /// </summary>
+        private static void SyncHotUpdateAssemblies()
+        {
+            var assets = new List<UnityEditorInternal.AssemblyDefinitionAsset>();
+            var names = new List<string>();
+            foreach (var root in new[] { HotSourceRoot, DemoSourceRoot })
+            {
+                if (!AssetDatabase.IsValidFolder(root))
+                {
+                    continue;
+                }
+
+                foreach (var guid in AssetDatabase.FindAssets("t:AssemblyDefinitionAsset", new[] { root }))
+                {
+                    var path = AssetDatabase.GUIDToAssetPath(guid);
+                    var asset = AssetDatabase.LoadAssetAtPath<UnityEditorInternal.AssemblyDefinitionAsset>(path);
+                    if (asset == null)
+                    {
+                        continue;
+                    }
+
+                    assets.Add(asset);
+                    names.Add(Path.GetFileNameWithoutExtension(path));
+                }
+            }
+
+            if (assets.Count == 0)
+            {
+                return;
+            }
+
+            var settings = HybridCLR.HybridCLRSettings.Instance;
+            var changed = false;
+
+            var defs = new List<UnityEditorInternal.AssemblyDefinitionAsset>(
+                settings.hotUpdateAssemblyDefinitions ?? Array.Empty<UnityEditorInternal.AssemblyDefinitionAsset>());
+            var list = new List<string>(settings.hotUpdateAssemblies ?? Array.Empty<string>());
+
+            for (var i = 0; i < assets.Count; i++)
+            {
+                if (!defs.Contains(assets[i]))
+                {
+                    defs.Add(assets[i]);
+                    changed = true;
+                }
+
+                if (!list.Contains(names[i]))
+                {
+                    list.Add(names[i]);
+                    changed = true;
+                }
+            }
+
+            if (!changed)
+            {
+                return;
+            }
+
+            settings.hotUpdateAssemblyDefinitions = defs.ToArray();
+            settings.hotUpdateAssemblies = list.ToArray();
+            UnityEditor.EditorUtility.SetDirty(settings);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[HotUpdateBuild] 已自动登记热更程序集: {string.Join(", ", names)}");
+        }
+
         // ── 菜单项 ────────────────────────────────────────────────
 
         /// <summary>
@@ -328,8 +402,17 @@ namespace EditorTools
         /// </summary>
         private static void ValidateDefinitions(GameDefinitionFile file)
         {
+            SyncHotUpdateAssemblies();
+            // 同时收 Settings 的显式列表与 asmdef 列表，任一来源登记过都算合法
             var hotUpdateNames = new HashSet<string>(
-                HybridCLR.SettingsUtil.HotUpdateAssemblyNamesExcludePreserved, StringComparer.Ordinal);
+                HybridCLR.SettingsUtil.HotUpdateAssemblyNames, StringComparer.Ordinal);
+            foreach (var asm in HybridCLR.HybridCLRSettings.Instance.hotUpdateAssemblyDefinitions)
+            {
+                if (asm != null)
+                {
+                    hotUpdateNames.Add(asm.name);
+                }
+            }
 
             var seenIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (var game in file.games)

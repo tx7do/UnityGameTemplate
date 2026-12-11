@@ -3,6 +3,9 @@
 本项目使用 **HybridCLR** 实现代码热更新，**Addressables** 实现资源热更新，
 并在两者之上实现**容器模型**：同一套代码支持单游戏与多游戏矩阵两种形态。
 
+> 想直接开工：先看 [GETTING_STARTED.md](GETTING_STARTED.md)，玩法约定见 [GAME_DEV.md](GAME_DEV.md)。
+> 本文是热更机制本身的说明。
+
 ---
 
 ## 架构总览
@@ -159,6 +162,7 @@ HotUpdate / Addressables / 0. Setup Addressables Settings
 
 - `dlls`：该游戏依赖的全部热更程序集（含公共程序集），**按依赖序**排列
 - `dlls` 中的程序集必须已加入 HybridCLR Settings 的 `hotUpdateAssemblyDefinitions`
+  （`Assets/Scripts/HotUpdate/` 与 `Assets/HotUpdateDemo/` 下的 asmdef 由打包工具自动登记，无需手改）
 - `scene` / `label`：必须与该游戏资源的 Addressable 地址/label 对应
 
 ### 步骤 1：代码热更打包
@@ -179,7 +183,8 @@ HotUpdate / 1. Build HotUpdate Package (一键打包)
 HotUpdate / Addressables / 2. Build Addressables (一键打包资源)
 ```
 
-自动将 DemoCube/MainMenu 标记为 Addressable（地址 `games/demo/*`，label `games/demo`）→ 构建 →
+自动将 DemoCube/MainMenu 标记为 Addressable（地址 `games/demo/*`，label `games/demo`），
+并把 `Assets/AddressableAssets/Games/<gameId>/` 下的资源按目录批量打 label → 构建 →
 拷贝到 `HybridCLRData/ServerOutput/Addressables/[平台]/`。
 
 ### 步骤 3：启动服务器
@@ -241,19 +246,26 @@ Play 场景，PatchUI 显示进度；单游戏形态日志示例：
 
 ## 新增一个子游戏（矩阵扩编）
 
-1. **建程序集**：新建 asmdef（如 `Hot.Game.Ddz`），写入该游戏代码，入口类提供静态方法
-2. **注册热更程序集**：`ProjectSettings/HybridCLRSettings.asset`（菜单 HybridCLR/Settings）→
-   `hotUpdateAssemblyDefinitions` 追加该 asmdef
-3. **资源打 label**：该游戏的场景/预制体标记 Addressable，地址用 `games/ddz/*` 约定，
-   label 设为 `games/ddz`（可照抄 `AddressablesBuildEditor.MarkAssetsAsAddressable` 的写法）
-4. **加清单记录**：`Assets/HotUpdate/games.json` 追加一条（dlls 若依赖公共程序集，把它排前面）
+最省事的方式是脚手架：
+
+```bash
+python tools/new_game.py <gameId> "显示名"
+```
+
+或 Unity 菜单 `Game/新建游戏…`。它会生成程序集、入口类、入口场景占位，
+并把记录追加到 `games.json`、把 asmdef 登记为热更程序集。
+
+手工做的话对应五步：
+
+1. **建程序集**：在 `Assets/Scripts/HotUpdate/Games/<Name>/` 新建 asmdef，入口类提供 `public static Run()`
+2. **登记热更程序集**：放在上面的目录下即可被自动登记；也可手改 `HybridCLR/Settings` 的 `hotUpdateAssemblyDefinitions`
+3. **放资源**：场景/预制体放 `Assets/AddressableAssets/Games/<gameId>/`，
+   打包时自动打地址 `games/<gameId>/*` 与 label `games/<gameId>`
+4. **加清单记录**：`Assets/HotUpdate/games.json` 追加一条（`dlls` 里公共程序集排第一位）
 5. **打包**：一键代码打包 + Addressables 打包
-6. 大厅自动出现新游戏，点击按需下载
 
-公共程序集（如 UI/网络/音频框架）应单独做一个 asmdef 并在每个游戏的 `dlls` 里排第一位：
-跨游戏去重加载，只下载一次（首次进入任一游戏时）。
-
----
+公共程序集（`Assets/Scripts/HotUpdate/Games/Shared/`，`Hot.Game.Shared`）已被每个游戏按依赖序排在第一位：
+跨游戏去重加载，只下载一次。
 
 ## 菜单命令一览
 
@@ -341,7 +353,9 @@ Android 额外验证 StreamingAssets 读取路径（AOT 元数据 + 内置 DLL �
 │   │   └── AddressablesBuildEditor.cs    ← Addressables打包（按游戏打 label）
 │   ├── HotUpdate/
 │   │   └── games.json                    ← 游戏清单定义（开发者维护）
+│   ├── HotUpdateDemo/                    ← 示例游戏程序集（可删）
 │   ├── AddressableAssets/
+│   │   ├── Games/<gameId>/               ← 各游戏资源（打包自动打 label）
 │   │   ├── Prefabs/DemoCube.prefab       ← demo 资源(label: games/demo)
 │   │   └── Scenes/
 │   │       ├── SampleScene.unity         ← Bootstrap场景(打进主包)
@@ -356,7 +370,9 @@ Android 额外验证 StreamingAssets 读取路径（AOT 元数据 + 内置 DLL �
 │   │   │   ├── HybridCLR/HybridClrManager.cs
 │   │   │   ├── HotUpdateLoader.cs           ← 按游戏加载程序集 + 入口调用
 │   │   │   └── DemoSceneLoader.cs
-│   │   ├── HotUpdate/                       ← 热更代码（可扩展多程序集）
+│   │   ├── HotUpdate/
+│   │   │   ├── Game/                        ← 你的游戏逻辑（入口/流程/存档/音频）
+│   │   │   └── Games/Shared/                ← 公共热更层（各游戏共用）
 │   │   └── Common/Utilities/                ← CryptoUtils / VersionUtils
 │   ├── StreamingAssets/                     ← (打包生成)
 │   │   ├── AOT/                             ← AOT补充元数据
@@ -417,7 +433,8 @@ Android 额外验证 StreamingAssets 读取路径（AOT 元数据 + 内置 DLL �
 ### Q: 打包报 "游戏 xxx 引用的 DLL 不在 HybridCLR Settings 的热更程序集中"
 
 `games.json` 里的 dlls 必须是 HybridCLR Settings 声明的热更程序集。
-在 `HybridCLR/Settings` 的 `hotUpdateAssemblyDefinitions` 里添加对应 asmdef。
+把 asmdef 放到 `Assets/Scripts/HotUpdate/` 下（自动登记），或在 `HybridCLR/Settings` 的
+`hotUpdateAssemblyDefinitions` 里手工添加。
 
 ### Q: 真机无法连接服务器
 
@@ -429,6 +446,11 @@ Android 额外验证 StreamingAssets 读取路径（AOT 元数据 + 内置 DLL �
 
 触发了最低版本门禁：games.json 的 `minAppVersion` 高于当前 App 版本（Player Settings → Version）。
 属预期行为；调试时可清空 `minAppVersion` 重新打包。
+
+### Q: 新游戏的场景加载报找不到地址
+
+场景必须在 `Assets/AddressableAssets/Games/<gameId>/` 下、且执行过 `HotUpdate/Addressables/2. Build Addressables`。
+`games.json` 的 `scene` 写的是地址不是文件路径，形如 `games/<gameId>/Scenes/Main`。
 
 ### Q: DemoCube 加载后看不到
 

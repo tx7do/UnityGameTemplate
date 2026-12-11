@@ -133,3 +133,6 @@ __pycache__/
 # Addressables 出包时自动生成的裁剪声明（每次构建重新生成）
 /Assets/AddressableAssetsData/link.xml
 /Assets/AddressableAssetsData/link.xml.meta
+
+# 出包产物（菜单 Game/打包当前平台）
+/Build/
