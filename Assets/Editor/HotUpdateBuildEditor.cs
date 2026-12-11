@@ -29,6 +29,9 @@ namespace EditorTools
     /// </summary>
     public static class HotUpdateBuildEditor
     {
+        /// <summary>热更源码根目录，其下 asmdef 会被自动登记为热更程序集。</summary>
+        internal const string HotSourceRootPath = "Assets/Scripts/HotUpdate";
+
         private const string MenuRoot = "HotUpdate/";
 
         // ── 路径常量 ──────────────────────────────────────────────
@@ -56,13 +59,13 @@ namespace EditorTools
         private const string RegistryFileName = "games.json";
 
         /// <summary>热更程序集源码根目录（assets 路径）。放进这里的 asmdef 自动成为热更程序集。</summary>
-        private const string HotSourceRoot = "Assets/Scripts/HotUpdate";
+        private const string HotSourceRoot = HotSourceRootPath;
 
         /// <summary>
         /// 把 HotSourceRoot 下的 asmdef 自动登记为热更程序集，
         /// 省掉新建游戏时手工改 HybridCLR Settings 的一步（新增程序集即时生效）。
         /// </summary>
-        private static void SyncHotUpdateAssemblies()
+        internal static void SyncHotUpdateAssemblies()
         {
             if (!AssetDatabase.IsValidFolder(HotSourceRoot))
             {
@@ -519,6 +522,52 @@ namespace EditorTools
             }
 
             return sb.ToString();
+        }
+    }
+
+    /// <summary>
+    /// 热更源码目录下的 asmdef 一有增删改就重新登记，
+    /// 新建游戏/新建程序集后不必记得手动跑打包或点菜单。
+    /// </summary>
+    internal class HotUpdateAssemblySyncPostprocessor : AssetPostprocessor
+    {
+        private static bool _pending;
+
+        private static void OnPostprocessAllAssets(
+            string[] imported, string[] deleted, string[] moved, string[] movedFrom)
+        {
+            if (_pending)
+            {
+                return;
+            }
+
+            if (!IsRelevant(imported) && !IsRelevant(deleted)
+                && !IsRelevant(moved) && !IsRelevant(movedFrom))
+            {
+                return;
+            }
+
+            // 导入过程中写 ProjectSettings 可能被后续导入覆盖，延到本轮导入全部结束后再做
+            _pending = true;
+            EditorApplication.delayCall += () =>
+            {
+                _pending = false;
+                HotUpdateBuildEditor.SyncHotUpdateAssemblies();
+            };
+        }
+
+        private static bool IsRelevant(string[] paths)
+        {
+            foreach (var path in paths)
+            {
+                if (path.EndsWith(".asmdef", StringComparison.OrdinalIgnoreCase)
+                    && path.StartsWith(HotUpdateBuildEditor.HotSourceRootPath, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }
