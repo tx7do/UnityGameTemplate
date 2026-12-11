@@ -147,8 +147,8 @@ namespace EditorTools
         }
 
         /// <summary>
-        /// 一键打包：编译 DLL → 生成 AOT → 拷贝 → 生成注册表。
-        /// 这是日常使用的唯一入口。
+        /// 一键打包：生成 AOT → 编译 DLL → 拷贝 → 生成注册表 → 打包资源。
+        /// 这是日常使用的唯一入口，代码与资源一起出。
         /// </summary>
         [MenuItem(MenuRoot + "1. Build HotUpdate Package (一键打包)")]
         public static void BuildHotUpdatePackage()
@@ -158,24 +158,28 @@ namespace EditorTools
                 Debug.Log("===== 开始热更新打包 =====");
 
                 // 1. 生成 HybridCLR 必要文件（link.xml、AOT 引用、方法桥接）
-                Debug.Log("[1/5] 执行 HybridCLR Generate/All");
+                Debug.Log("[1/6] 执行 HybridCLR Generate/All");
                 GenerateHybridCLRAll();
 
                 // 2. 编译热更 DLL
-                Debug.Log("[2/5] 编译热更 DLL");
+                Debug.Log("[2/6] 编译热更 DLL");
                 CompileHotUpdateDll();
 
                 // 3. 拷贝 AOT 元数据到 StreamingAssets
-                Debug.Log("[3/5] 拷贝 AOT 元数据到 StreamingAssets");
+                Debug.Log("[3/6] 拷贝 AOT 元数据到 StreamingAssets");
                 CopyAOTToStreamingAssets();
 
                 // 4. 拷贝热更 DLL 到 StreamingAssets（内置兜底版本 + 内置注册表）
-                Debug.Log("[4/5] 拷贝热更 DLL 到 StreamingAssets");
+                Debug.Log("[4/6] 拷贝热更 DLL 到 StreamingAssets");
                 CopyHotUpdateDllToStreamingAssets();
 
                 // 5. 生成服务器输出（热更 DLL + games.json）
-                Debug.Log("[5/5] 生成服务器输出目录");
+                Debug.Log("[5/6] 生成服务器输出目录");
                 GenerateServerOutput();
+
+                // 6. 打包资源（标记 → 构建 → 拷到服务器目录）
+                Debug.Log("[6/6] 打包 Addressables 资源");
+                AddressablesBuildEditor.BuildAddressablesCore();
 
                 AssetDatabase.Refresh();
 

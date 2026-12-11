@@ -54,27 +54,7 @@ namespace EditorTools
             {
                 Debug.Log("===== 开始 Addressables 资源打包 =====");
 
-                // 0. 检查 Settings
-                var settings = AddressableAssetSettingsDefaultObject.Settings;
-                if (settings == null)
-                {
-                    throw new InvalidOperationException(
-                        "Addressables 未初始化，请先执行菜单 HotUpdate/Addressables/0. Setup Addressables Settings");
-                }
-
-                // 1. 标记资源
-                Debug.Log("[1/3] 标记 Addressable 资源");
-                MarkAssetsAsAddressable(settings);
-
-                // 2. 构建
-                Debug.Log("[2/3] 构建 Addressables");
-                BuildAddressablesInternal(settings);
-
-                // 3. 拷贝到服务器目录
-                Debug.Log("[3/3] 拷贝构建产物到服务器目录");
-                CopyBuildOutputToServer();
-
-                AssetDatabase.Refresh();
+                BuildAddressablesCore();
 
                 Debug.Log("===== Addressables 资源打包完成 =====");
                 Debug.Log($"服务器目录: {ServerAddressablesDir}");
@@ -88,6 +68,31 @@ namespace EditorTools
                 Debug.LogError($"Addressables 打包失败: {e}");
                 EditorUtility.DisplayDialog("打包失败", e.Message, "OK");
             }
+        }
+
+        /// <summary>
+        /// 资源打包的核心流程（标记 → 构建 → 拷贝），不含弹窗，
+        /// 供一键打包（代码 + 资源）复用。
+        /// </summary>
+        internal static void BuildAddressablesCore()
+        {
+            var settings = AddressableAssetSettingsDefaultObject.Settings;
+            if (settings == null)
+            {
+                throw new InvalidOperationException(
+                    "Addressables 未初始化，请先执行菜单 HotUpdate/Addressables/0. Setup Addressables Settings");
+            }
+
+            Debug.Log("[1/3] 标记 Addressable 资源");
+            MarkAssetsAsAddressable(settings);
+
+            Debug.Log("[2/3] 构建 Addressables");
+            BuildAddressablesInternal(settings);
+
+            Debug.Log("[3/3] 拷贝构建产物到服务器目录");
+            CopyBuildOutputToServer();
+
+            AssetDatabase.Refresh();
         }
 
         /// <summary>
@@ -301,3 +306,5 @@ namespace EditorTools
 
     }
 }
+
+

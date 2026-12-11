@@ -835,7 +835,7 @@ PlayerSettings:
   cloudProjectId: 896709e5-0ce8-46b5-b828-07e0b1a25169
   framebufferDepthMemorylessMode: 0
   qualitySettingsNames: []
-  projectName: UnityHybridClrTemplate
+  projectName: TestHybridCLR
   organizationId: tx7do
   cloudEnabled: 0
   legacyClampBlendShapeWeights: 0
