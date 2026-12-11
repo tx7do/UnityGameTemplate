@@ -47,15 +47,15 @@ mono_crash.*.json
 /Assets/Plugins/HybridCLR/Editor/ILPostProcessors/Log/
 
 # HybridCLR 运行时数据
+# hybridclr 9.x 把工作目录放在 Library/HybridCLR（已被上面的 /Library/ 覆盖），
+# 下面保留旧版（hybridclr 8.x 及更早）的 HybridCLRData 路径
 /hybridclr_assets/
 /hybridclr_il2cpp_output/
 /hybridclr_il2cpp_output_*/
-/HybridCLRData/HotUpdateDlls
-/HybridCLRData/AssembliesPostIl2CppStrip
+# 旧版工作目录与服务器输出（打包产物，不入版本库）
+/HybridCLRData/
 # HybridCLR Installer 在本机生成的 il2cpp 环境（约 800MB，新机器重新 Install 即可）
-/HybridCLRData/LocalIl2CppData-*/
-# 服务器输出目录（打包产物，不入版本库）
-/HybridCLRData/ServerOutput/
+/Library/HybridCLR/
 
 # 预编译的 dll
 /Assets/Plugins/HybridCLR/AOT/

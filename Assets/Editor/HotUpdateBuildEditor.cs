@@ -23,7 +23,7 @@ namespace EditorTools
     /// 单游戏与多游戏矩阵是同一套流程：games.json 里 1 条 = 单游戏，N 条 = 矩阵。
     ///
     /// 其他约定：
-    /// - AOT 元数据: HybridCLRData/AssembliesPostIl2CppStrip/[平台]/ → StreamingAssets/AOT/
+    /// - AOT 元数据: HybridCLR 的裁剪输出目录/[平台]/ → StreamingAssets/AOT/（路径由包维护）
     /// - games.json 的 minAppVersion 取自 HotUpdateConfig 资产
     /// - 只发布 games.json 中声明的 DLL：CompileDll 输出目录里还有主包等程序集，不能混入
     /// </summary>
