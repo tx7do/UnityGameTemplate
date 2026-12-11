@@ -89,38 +89,32 @@ namespace EditorTools
                 return;
             }
 
-            var settings = HybridCLR.HybridCLRSettings.Instance;
-            var changed = false;
-
+            var settings = HybridCLR.Settings.HybridCLRSettings.instance;
             var defs = new List<UnityEditorInternal.AssemblyDefinitionAsset>(
                 settings.hotUpdateAssemblyDefinitions ?? Array.Empty<UnityEditorInternal.AssemblyDefinitionAsset>());
-            var list = new List<string>(settings.hotUpdateAssemblies ?? Array.Empty<string>());
 
+            var added = new List<string>();
             for (var i = 0; i < assets.Count; i++)
             {
-                if (!defs.Contains(assets[i]))
+                if (defs.Contains(assets[i]))
                 {
-                    defs.Add(assets[i]);
-                    changed = true;
+                    continue;
                 }
 
-                if (!list.Contains(names[i]))
-                {
-                    list.Add(names[i]);
-                    changed = true;
-                }
+                defs.Add(assets[i]);
+                added.Add(names[i]);
             }
 
-            if (!changed)
+            if (added.Count == 0)
             {
                 return;
             }
 
+            // ExcludePreserved 会同时读取 definitions 与 names，这里只写 definitions 即可；
+            // ProjectFolder 下的 ScriptableSingleton 用 Save(true) 落盘
             settings.hotUpdateAssemblyDefinitions = defs.ToArray();
-            settings.hotUpdateAssemblies = list.ToArray();
-            UnityEditor.EditorUtility.SetDirty(settings);
-            AssetDatabase.SaveAssets();
-            Debug.Log($"[HotUpdateBuild] 已自动登记热更程序集: {string.Join(", ", names)}");
+            settings.Save(true);
+            Debug.Log($"[HotUpdateBuild] 已自动登记热更程序集: {string.Join(", ", added)}");
         }
 
         // ── 菜单项 ────────────────────────────────────────────────
@@ -397,16 +391,9 @@ namespace EditorTools
         private static void ValidateDefinitions(GameDefinitionFile file)
         {
             SyncHotUpdateAssemblies();
-            // 同时收 Settings 的显式列表与 asmdef 列表，任一来源登记过都算合法
+            // ExcludePreserved 已同时覆盖 hotUpdateAssemblyDefinitions 与 hotUpdateAssemblies 两个来源
             var hotUpdateNames = new HashSet<string>(
-                HybridCLR.SettingsUtil.HotUpdateAssemblyNames, StringComparer.Ordinal);
-            foreach (var asm in HybridCLR.HybridCLRSettings.Instance.hotUpdateAssemblyDefinitions)
-            {
-                if (asm != null)
-                {
-                    hotUpdateNames.Add(asm.name);
-                }
-            }
+                HybridCLR.SettingsUtil.HotUpdateAssemblyNamesExcludePreserved, StringComparer.Ordinal);
 
             var seenIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (var game in file.games)
