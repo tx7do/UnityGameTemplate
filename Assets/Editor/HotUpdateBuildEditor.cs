@@ -111,9 +111,9 @@ namespace EditorTools
             }
 
             // ExcludePreserved 会同时读取 definitions 与 names，这里只写 definitions 即可；
-            // ProjectFolder 下的 ScriptableSingleton 用 Save(true) 落盘
+            // 用包提供的静态 Save() 落盘（ProjectFolder 下的 ScriptableSingleton）
             settings.hotUpdateAssemblyDefinitions = defs.ToArray();
-            settings.Save(true);
+            HybridCLR.Settings.HybridCLRSettings.Save();
             Debug.Log($"[HotUpdateBuild] 已自动登记热更程序集: {string.Join(", ", added)}");
         }
 
