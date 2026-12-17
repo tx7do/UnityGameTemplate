@@ -1,11 +1,19 @@
 {
   "dependencies": {
     "com.code-philosophy.hybridclr": {
-      "version": "https://github.com/focus-creative-games/hybridclr_unity.git#v9.0.1",
+      "version": "https://github.com/focus-creative-games/hybridclr_unity.git#v9.2.0",
       "depth": 0,
       "source": "git",
       "dependencies": {},
-      "hash": "f5ca39f3c93b7c61d1a14961cef21b76da4ad768"
+      "hash": "9abb5d12ef71c9bf1b4035cb99e28d2fc0219dad"
+    },
+    "com.tx7do.addressables-crypto": {
+      "version": "file:com.tx7do.addressables-crypto",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.unity.addressables": "2.9.1"
+      }
     },
     "com.unity.2d.animation": {
       "version": "13.0.5",

@@ -11,7 +11,7 @@
 ## 架构总览
 
 ```
-┌─ SampleScene (Bootstrap场景，打进主包) ──────────────────────────────┐
+┌─ Splash.unity (Splash场景，打进主包) ──────────────────────────────┐
 │  GameBootstrap（容器）+ PatchUI（进度/重试）                           │
 │    ① HybridCLR 初始化（加载 AOT 补充元数据）                           │
 │    ② 获取 games.json：远程 → 失败回退 StreamingAssets 内置             │
@@ -357,7 +357,7 @@ Android 额外验证 StreamingAssets 读取路径（AOT 元数据 + 内置 DLL �
 │   │   └── games.json                    ← 游戏清单定义（开发者维护）
 │   ├── AddressableAssets/
 │   │   ├── Games/<gameId>/               ← 各游戏资源（打包自动打 label）
-│   │   └── Scenes/SampleScene.unity      ← Bootstrap场景(打进主包)
+│   │   └── Scenes/Splash.unity      ← Splash场景(打进主包)
 │   ├── Resources/HotUpdateConfig.asset   ← 部署配置
 │   ├── Scripts/
 │   │   ├── Main/

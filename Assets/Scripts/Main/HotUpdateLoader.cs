@@ -208,13 +208,27 @@ namespace Main
             if (File.Exists(localPath))
             {
                 log($"[HotUpdateLoader] 读取已下载的 DLL: {localPath}");
-                return File.ReadAllBytes(localPath);
+                return ReadAndDecrypt(File.ReadAllBytes(localPath));
             }
 
-            var bytes = ReadStreamingBytes(GetStreamingDllPath(dllName), log);
+            var bytes = ReadAndDecrypt(ReadStreamingBytes(GetStreamingDllPath(dllName), log));
             if (bytes != null)
             {
                 log($"[HotUpdateLoader] 从 StreamingAssets 内置读取: {dllName}");
+            }
+
+            return bytes;
+        }
+
+        /// <summary>
+        /// 若 DLL 为加密格式则就地解密（插件关闭时原样返回）。
+        /// 已下载的 DLL 与 StreamingAssets 内置 DLL 走同一条解密路径。
+        /// </summary>
+        private static byte[] ReadAndDecrypt(byte[] bytes)
+        {
+            if (bytes != null)
+            {
+                AddressablesCrypto.CryptoRuntime.TryDecrypt(bytes);
             }
 
             return bytes;

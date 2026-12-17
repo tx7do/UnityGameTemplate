@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 namespace PlayModeTests
 {
     /// <summary>
-    /// 端到端冒烟测试：清空本地缓存后加载 Bootstrap 场景，
+    /// 端到端冒烟测试：清空本地缓存后加载 Splash 场景，
     /// 断言容器流程走完（单游戏形态自动进入）：games.json 获取 → 按游戏下载 →
     /// 热更入口执行 → 进入 games/main/Scenes/Main 场景且热更组件 Probe 实例化成功。
     ///
@@ -32,7 +32,7 @@ namespace PlayModeTests
             }
             Caching.ClearCache();
 
-            SceneManager.LoadScene("Assets/AddressableAssets/Scenes/SampleScene.unity", LoadSceneMode.Single);
+            SceneManager.LoadScene("Assets/AddressableAssets/Scenes/Splash.unity", LoadSceneMode.Single);
             yield return null;
 
             var deadline = Time.realtimeSinceStartup + 90f;

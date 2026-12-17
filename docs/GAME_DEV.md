@@ -99,7 +99,11 @@ var data = SaveSystem.Load<SaveData>("slot0");
 - 编辑器里 DLL 由 Unity 自动加载，不走下载；只有 IL2CPP player 才真正验证热更路径
 - `HotUpdate/8. Clear Local HotUpdate Cache` 模拟首次安装
 - `Game/打开存档目录`、`Game/打开 Player 日志目录`
-- `SampleScene` 上的 `ConsoleToScreen` 会把日志打到屏幕上，真机调试用
+- `Splash.unity` 上的 `ConsoleToScreen` 会把日志打到屏幕上，真机调试用
+- 场景切换的空白帧由 `Main/UI/ScreenFader` 挡住：它挂在容器下并 `DontDestroyOnLoad`，
+  加载前盖黑、新场景渲染出首帧后再淡出。**不要删它**，否则 Splash 结束进游戏会露空白
+- 你自己的场景如果在 `Awake/Start` 里要等异步数据，记得那几帧已经被遮罩盖住了，
+  数据好了再撤遮罩（参考 `GameBootstrap.EnterGameRoutine` 的写法）
 
 ## 单元测试
 

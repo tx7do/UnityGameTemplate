@@ -97,7 +97,7 @@ namespace EditorTools
         public static void BuildPlayer()
         {
             var target = EditorUserBuildSettings.activeBuildTarget;
-            var scene = "Assets/AddressableAssets/Scenes/SampleScene.unity";
+            var scene = "Assets/AddressableAssets/Scenes/Splash.unity";
             var ext = target == BuildTarget.StandaloneWindows64 ? ".exe"
                 : target == BuildTarget.Android ? ".apk"
                 : target == BuildTarget.StandaloneOSX ? ".app"

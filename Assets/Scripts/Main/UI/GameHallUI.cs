@@ -11,8 +11,8 @@ namespace Main.UI
     ///
     /// games.json 只有 1 个游戏时 GameBootstrap 自动进入、不会创建本界面；
     /// N &gt; 1 时显示列表，点击按钮 → 回调 GameBootstrap 完成按需下载与进入。
-    /// 生命周期：挂在 Bootstrap 场景下，进入子游戏（Single 模式加载场景）时随之销毁；
-    /// 退出子游戏回到大厅 = 重新加载 Bootstrap 场景（会再次走到大厅分支）。
+    /// 生命周期：挂在 Splash 场景下，进入子游戏（Single 模式加载场景）时随之销毁；
+    /// 退出子游戏回到大厅 = 重新加载 Splash 场景（会再次走到大厅分支）。
     /// </summary>
     public class GameHallUI : MonoBehaviour
     {

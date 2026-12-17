@@ -3,6 +3,7 @@
     "rootNamespace": "Main",
     "references": [
         "Common",
+        "AddressablesCrypto.Runtime",
         "HybridCLR.Runtime",
         "Unity.Addressables",
         "Unity.ResourceManager",

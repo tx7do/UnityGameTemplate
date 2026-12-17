@@ -39,7 +39,7 @@ python tools/serve_hotupdate.py
 
 ## 7. 跑通初始场景
 
-Play `Assets/AddressableAssets/Scenes/SampleScene.unity`，应该看到进度面板 → 自动进入 Main 场景，
+Play `Assets/AddressableAssets/Scenes/Splash.unity`，应该看到进度面板 → 自动进入 Main 场景，
 中间出现一个旋转的蓝色方块。
 
 日志里应出现：

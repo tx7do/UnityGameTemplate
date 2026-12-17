@@ -6,7 +6,7 @@ namespace Main
 {
     /// <summary>
     /// 将 Debug.Log 输出捕获并显示在屏幕上，方便无日志面板的平台（如真机）查看。
-    /// 挂载到 Bootstrap 场景的 GameObject 上即可。
+    /// 挂载到 Splash 场景的 GameObject 上即可。
     /// </summary>
     public class ConsoleToScreen : MonoBehaviour
     {

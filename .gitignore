@@ -136,3 +136,11 @@ __pycache__/
 
 # 出包产物（菜单 Game/打包当前平台）
 /Build/
+
+# =====================================
+# 加密配置（含真实密钥，不入库；仓库只留 Sample）
+# =====================================
+/Assets/AddressableAssetsData/CryptoSettings.asset
+/Assets/AddressableAssetsData/CryptoSettings.asset.meta
+/Assets/Resources/CryptoSettings.asset
+/Assets/Resources/CryptoSettings.asset.meta

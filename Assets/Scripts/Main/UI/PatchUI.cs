@@ -8,7 +8,7 @@ namespace Main.UI
     /// 热更/下载流程 UI：步骤状态 + 进度条 + 重试按钮 + 版本信息。
     ///
     /// 通过 <see cref="UiBuilder"/> 由代码构建（Overlay Canvas + uGUI），不依赖场景与预制体；
-    /// 由 GameBootstrap 创建为自己的子物体，随 Bootstrap 场景卸载自动销毁。
+    /// 由 GameBootstrap 创建为自己的子物体，随 Splash 场景卸载自动销毁。
     /// 失败策略由 GameBootstrap 决定：可重试失败用 ShowRetry，强制更新用 ShowBlocking。
     /// </summary>
     public class PatchUI : MonoBehaviour

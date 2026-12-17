@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using AddressablesCrypto;
+using AddressablesCrypto.Editor;
 using HybridCLR.Commands;
 using Main.Config;
 using Main.Games;
@@ -147,6 +149,30 @@ namespace EditorTools
         }
 
         /// <summary>
+        /// 对已发布的 DLL 做原地加密（StreamingAssets 内置兜底 + 服务器输出）。
+        /// 必须在 MD5 计算之后执行：MD5 记的是密文，与服务器上的文件一致。
+        /// </summary>
+        private static void EncryptPublishedDlls()
+        {
+            if (!CryptoFileEncryptor.TryGetBuildContext(out var key, out var provider, out var reason))
+            {
+                Debug.Log($"[HotUpdateBuildEditor] 跳过 DLL 加密：{reason}");
+                return;
+            }
+
+            var settings = CryptoSettings.Instance;
+            if (!settings.EncryptHotUpdateDlls)
+            {
+                Debug.Log("[HotUpdateBuildEditor] 跳过 DLL 加密：配置已关闭");
+                return;
+            }
+
+            var count = CryptoFileEncryptor.EncryptDirectory(StreamingDir, "*.dll", key, provider);
+            count += CryptoFileEncryptor.EncryptDirectory(ServerOutputDir, "*.dll", key, provider);
+            Debug.Log($"[HotUpdateBuildEditor] 已加密 {count} 个热更 DLL");
+        }
+
+        /// <summary>
         /// 一键打包：生成 AOT → 编译 DLL → 拷贝 → 生成注册表 → 打包资源。
         /// 这是日常使用的唯一入口，代码与资源一起出。
         /// </summary>
@@ -176,6 +202,9 @@ namespace EditorTools
                 // 5. 生成服务器输出（热更 DLL + games.json）
                 Debug.Log("[5/6] 生成服务器输出目录");
                 GenerateServerOutput();
+
+                // 5.5 加密已发布的热更 DLL（插件关闭时为空操作）
+                EncryptPublishedDlls();
 
                 // 6. 打包资源（标记 → 构建 → 拷到服务器目录）
                 Debug.Log("[6/6] 打包 Addressables 资源");

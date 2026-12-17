@@ -27,8 +27,8 @@ MonoBehaviour:
   m_StripDownloadOptions: 0
   m_ForceUniqueProvider: 0
   m_UseAssetBundleCache: 1
-  m_UseAssetBundleCrc: 1
-  m_UseAssetBundleCrcForCachedBundles: 1
+  m_UseAssetBundleCrc: 0
+  m_UseAssetBundleCrcForCachedBundles: 0
   m_UseUWRForLocalBundles: 0
   m_Timeout: 0
   m_ChunkedTransfer: 0
@@ -40,8 +40,9 @@ MonoBehaviour:
     m_Id: c0f30d8faf3ba4945bd49f94f34f1183
   m_BundleMode: 0
   m_AssetBundleProviderType:
-    m_AssemblyName: Unity.ResourceManager, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-    m_ClassName: UnityEngine.ResourceManagement.ResourceProviders.AssetBundleProvider
+    m_AssemblyName: AddressablesCrypto.Runtime, Version=0.0.0.0, Culture=neutral,
+      PublicKeyToken=null
+    m_ClassName: AddressablesCrypto.EncryptedAssetBundleProvider
   m_UseDefaultSchemaSettings: 0
   m_SelectedPathPairIndex: 0
   m_BundleNaming: 0

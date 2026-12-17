@@ -36,7 +36,7 @@ namespace Main.Bootstrap
     ///
     /// 部署参数（服务器地址、超时）来自 Resources/HotUpdateConfig.asset；
     /// 游戏清单的"定义"在 Assets/HotUpdate/games.json，由打包工具发布。
-    /// 将此组件挂载到 Bootstrap 场景（SampleScene）中的 GameObject 上。
+    /// 将此组件挂载到 Splash 场景（Splash.unity）中的 GameObject 上。
     /// </summary>
     public class GameBootstrap : MonoBehaviour
     {
@@ -53,6 +53,7 @@ namespace Main.Bootstrap
         private AsyncOperationHandle<SceneInstance> _sceneHandle;
         private bool _returning;
         private System.Action _returnToHallHandler;
+        private ScreenFader _fader;
 
         private static void Log(string msg)
         {
@@ -63,7 +64,7 @@ namespace Main.Bootstrap
         {
             Application.targetFrameRate = 60;
 
-            // 容器必须跨场景存活：子游戏场景以 Single 模式加载会销毁 Bootstrap 场景，
+            // 容器必须跨场景存活：子游戏场景以 Single 模式加载会销毁 Splash 场景，
             // 只有 DontDestroyOnLoad 才能让游戏内调用 GameRuntime.RequestReturnToHall 得到响应
             DontDestroyOnLoad(gameObject);
             _returnToHallHandler = ReturnToHall;
@@ -72,8 +73,14 @@ namespace Main.Bootstrap
             _config = HotUpdateConfig.Load();
             GameUpdateManager.Configure(_config);
 
+            // 过渡遮罩挂在容器下（已 DontDestroyOnLoad），与场景切换解耦，用于挡住空白帧
+            _fader = ScreenFader.Ensure(transform);
+
             _ui = PatchUI.Create(transform);
             _ui.SetVersions(Application.version, null);
+
+            // 启动画面首帧之后淡出，露出进度面板
+            StartCoroutine(RevealAfterFirstFrame());
 
             Log($"启动容器流程（服务器: {_config.ServerBaseUrl}）");
             _flowCoroutine = StartCoroutine(RunFlow());
@@ -86,6 +93,13 @@ namespace Main.Bootstrap
             {
                 GameRuntime.ReturnToHallHandler = null;
             }
+        }
+
+        /// <summary>等首帧渲染完成后再淡出启动遮罩，避免启动瞬间露出天空盒。</summary>
+        private IEnumerator RevealAfterFirstFrame()
+        {
+            yield return null;
+            _fader.Reveal();
         }
 
         // ── 启动流程 ──────────────────────────────────────────────
@@ -295,7 +309,15 @@ namespace Main.Bootstrap
             Addressables.Release(locHandle);
 
             // 4) 加载该游戏的入口场景
+            //    先盖住：Single 模式在新场景激活的同一帧就会销毁 Splash 场景，
+            //    期间游戏场景若尚未渲染出内容就会露出空白帧
             _ui.SetStep($"加载 {gameName} 场景…");
+            if (!ScreenFader.IsCovered)
+            {
+                _fader.SetImmediate(0f);
+            }
+
+            _fader.Cover();
             var loadHandle = Addressables.LoadSceneAsync(effective.scene);
             while (!loadHandle.IsDone)
             {
@@ -306,16 +328,21 @@ namespace Main.Bootstrap
 
             if (loadHandle.Status != AsyncOperationStatus.Succeeded)
             {
+                _fader.Reveal();
                 FailRetryable(
                     $"{gameName} 场景加载失败：\n{loadHandle.OperationException?.Message}\n\n" +
                     $"请确认已执行 Addressables 打包（场景地址 '{effective.scene}'）且服务器已启动。");
                 yield break;
             }
 
-            // 保存场景句柄，返回大厅时用于正确卸载（Single 模式下 Bootstrap 场景已卸载，
+            // 保存场景句柄，返回大厅时用于正确卸载（Single 模式下 Splash 场景已卸载，
             // 但容器对象因 DontDestroyOnLoad 存活）
             _sceneHandle = loadHandle;
+
+            // 等一帧让新场景的相机完成清屏与首帧渲染，再撤掉遮罩，避免露出中间空白
+            yield return null;
             _ui.Hide();
+            _fader.Reveal();
             Log($"[{remoteGame.id}] 进入完成: {effective.scene}");
         }
 
@@ -377,9 +404,12 @@ namespace Main.Bootstrap
 
             _currentGame = null;
             _returning = false;
+            _fader.Cover();
             _ui.Show();
             Log("返回大厅，重新执行容器流程");
             _flowCoroutine = StartCoroutine(RunFlow());
+            yield return null;
+            _fader.Reveal();
         }
 
         private void FailRetryable(string message)

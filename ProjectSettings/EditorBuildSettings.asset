@@ -6,7 +6,7 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/AddressableAssets/Scenes/SampleScene.unity
+    path: Assets/AddressableAssets/Scenes/Splash.unity
     guid: 3fc8acdd13e6c734bafef6554d6fdbcd
   m_configObjects:
     com.unity.adaptiveperformance.loader_settings: {fileID: 11400000, guid: 57db3a4f1e08e0144b9dc19e344a1a52, type: 2}
