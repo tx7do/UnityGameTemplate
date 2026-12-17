@@ -46,13 +46,36 @@ namespace AddressablesCrypto.Editor
                 AssetDatabase.CreateFolder("Assets", "Resources");
             }
 
-            var copyPath = $"{resourcesDir}/{nameof(CryptoSettings)}.asset";
-            AssetDatabase.DeleteAsset(copyPath);
-            AssetDatabase.CopyAsset(CryptoSettings.DefaultAssetPath, copyPath);
+            AssetDatabase.DeleteAsset(CryptoSettings.RuntimeCopyPath);
+            AssetDatabase.CopyAsset(CryptoSettings.DefaultAssetPath, CryptoSettings.RuntimeCopyPath);
 
             AssetDatabase.SaveAssets();
             Selection.activeObject = asset;
-            Debug.Log($"[Crypto] 已创建配置：{CryptoSettings.DefaultAssetPath}（同步到 {copyPath}）");
+            Debug.Log($"[Crypto] 已创建配置：{CryptoSettings.DefaultAssetPath}（同步到 {CryptoSettings.RuntimeCopyPath}）");
+        }
+
+        /// <summary>
+        /// 把主资产同步到 Resources 副本。
+        /// 运行期靠 Resources.Load 取配置，不同步的话改了设置也不生效。
+        /// </summary>
+        [MenuItem(MenuRoot + "同步配置到 Resources", priority = 2)]
+        public static void SyncToResources()
+        {
+            if (!AssetDatabase.LoadAssetAtPath<CryptoSettings>(CryptoSettings.DefaultAssetPath))
+            {
+                Debug.LogWarning("[Crypto] 尚无 CryptoSettings，先执行菜单 1");
+                return;
+            }
+
+            if (!AssetDatabase.IsValidFolder("Assets/Resources"))
+            {
+                AssetDatabase.CreateFolder("Assets", "Resources");
+            }
+
+            AssetDatabase.DeleteAsset(CryptoSettings.RuntimeCopyPath);
+            AssetDatabase.CopyAsset(CryptoSettings.DefaultAssetPath, CryptoSettings.RuntimeCopyPath);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[Crypto] 已同步配置到 {CryptoSettings.RuntimeCopyPath}");
         }
 
         // ── 挂载 / 卸载 ───────────────────────────────────────────

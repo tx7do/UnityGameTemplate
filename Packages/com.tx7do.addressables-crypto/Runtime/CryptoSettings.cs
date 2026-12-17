@@ -14,6 +14,9 @@ namespace AddressablesCrypto
     {
         public const string DefaultAssetPath = "Assets/AddressableAssetsData/CryptoSettings.asset";
 
+        /// <summary>运行期通过 Resources.Load 读取，必须与主资产保持一致。</summary>
+        public const string RuntimeCopyPath = "Assets/Resources/CryptoSettings.asset";
+
         [Tooltip("总开关。关闭时 Bundle 与 DLL 都不加密，Provider 直接透传给基类。")]
         public bool EnableEncryption;
 

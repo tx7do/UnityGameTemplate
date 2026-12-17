@@ -74,6 +74,12 @@ namespace Main
                     log($"[HotUpdateLoader] 加载 {entry.name} 失败: {e.Message}");
                     return false;
                 }
+                finally
+                {
+                    // 抹掉明文：Assembly.Load 会拷贝一份，原数组留着就是一份可直接
+                    // 内存搜索 "MZ" 抓走的完整 DLL 镜像
+                    Array.Clear(bytes, 0, bytes.Length);
+                }
             }
 
             return true;
@@ -226,12 +232,13 @@ namespace Main
         /// </summary>
         private static byte[] ReadAndDecrypt(byte[] bytes)
         {
-            if (bytes != null)
+            if (bytes == null)
             {
-                AddressablesCrypto.CryptoRuntime.TryDecrypt(bytes);
+                return null;
             }
 
-            return bytes;
+            // 加密文件带 32 字节头部，DLL 要的是剥头后的纯 PE 字节
+            return AddressablesCrypto.CryptoRuntime.DecryptToBody(bytes);
         }
 
         /// <summary>

@@ -144,3 +144,6 @@ __pycache__/
 /Assets/AddressableAssetsData/CryptoSettings.asset.meta
 /Assets/Resources/CryptoSettings.asset
 /Assets/Resources/CryptoSettings.asset.meta
+
+# 编译日志
+unity_compile.log

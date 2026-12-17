@@ -43,27 +43,44 @@ namespace AddressablesCrypto.Editor
 
             var key = System.Text.Encoding.UTF8.GetBytes("test-key-123456");
             var provider = new XorCryptoProvider();
-            var buf = (byte[])original.Clone();
 
-            CryptoFileFormat.EncryptInPlace(buf, buf.Length, key, provider, 0x12345678);
-            if (buf.Length != original.Length)
+            var buf = CryptoFileFormat.Encrypt(original, key, provider, 0x12345678);
+
+            // 头部 32 字节，且必须 16 对齐（Unity offset 加载的要求）
+            if (CryptoFileFormat.HeaderSize % 16 != 0)
             {
-                Debug.LogError("[Smoke] 加密改变了长度");
+                Debug.LogError("[Smoke] 头部未 16 字节对齐");
                 failures++;
             }
 
-            if (System.Linq.Enumerable.SequenceEqual(buf, original))
+            if (buf.Length != CryptoFileFormat.HeaderSize + original.Length)
             {
-                Debug.LogError("[Smoke] 加密后内容与原文相同");
+                Debug.LogError($"[Smoke] 长度异常 {buf.Length}");
                 failures++;
             }
 
+            // 密文区不能等于原文
+            if (BodyEquals(buf, original))
+            {
+                Debug.LogError("[Smoke] 加密后正文与原文相同");
+                failures++;
+            }
+
+            // offset 加载路径：剥掉头部后应能解回原文
+            var body = new byte[original.Length];
+            System.Buffer.BlockCopy(buf, CryptoFileFormat.HeaderSize, body, 0, body.Length);
             CryptoFileFormat.TryDecryptInPlace(buf, buf.Length, key, out _);
-
-            // 头部（魔数/算法/salt）是明文且不还原，只比较正文
-            if (!BodyEquals(buf, original))
+            System.Buffer.BlockCopy(buf, CryptoFileFormat.HeaderSize, body, 0, body.Length);
+            if (!System.Linq.Enumerable.SequenceEqual(body, original))
             {
                 Debug.LogError("[Smoke] 解密未能还原原文");
+                failures++;
+            }
+
+            // 头部可独立解析，且长度字段正确
+            if (!CryptoFileFormat.TryReadHeader(buf, buf.Length, out _, out _, out var len) || len != original.Length)
+            {
+                Debug.LogError("[Smoke] 头部解析失败");
                 failures++;
             }
 
@@ -88,8 +105,9 @@ namespace AddressablesCrypto.Editor
                 failures++;
             }
 
+            // DecryptFile 会把头部一并去掉，还原成原始文件
             var restored = File.ReadAllBytes(file);
-            if (!BodyEquals(restored, original))
+            if (!System.Linq.Enumerable.SequenceEqual(restored, original))
             {
                 Debug.LogError("[Smoke] 文件解密未还原");
                 failures++;

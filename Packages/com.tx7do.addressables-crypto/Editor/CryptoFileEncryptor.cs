@@ -13,8 +13,6 @@ namespace AddressablesCrypto.Editor
     /// </summary>
     public static class CryptoFileEncryptor
     {
-        private static readonly byte[] Magic = { (byte)'A', (byte)'C', (byte)'R', (byte)'1' };
-
         /// <summary>
         /// 就地加密一个文件。已加密则跳过。
         /// </summary>
@@ -27,14 +25,13 @@ namespace AddressablesCrypto.Editor
             }
 
             var bytes = File.ReadAllBytes(path);
-            if (IsEncrypted(bytes) || bytes.Length <= CryptoFileFormat.HeaderSize)
+            if (IsEncrypted(bytes) || bytes.Length == 0)
             {
                 return false;
             }
 
             var salt = new System.Random(path.GetHashCode() ^ Environment.TickCount).Next();
-            CryptoFileFormat.EncryptInPlace(bytes, bytes.Length, key, provider, salt);
-            File.WriteAllBytes(path, bytes);
+            File.WriteAllBytes(path, CryptoFileFormat.Encrypt(bytes, key, provider, salt));
             return true;
         }
 
@@ -47,31 +44,21 @@ namespace AddressablesCrypto.Editor
             }
 
             var bytes = File.ReadAllBytes(path);
-            if (!CryptoFileFormat.TryDecryptInPlace(bytes, bytes.Length, key, out _))
+            if (!CryptoFileFormat.TryReadHeader(bytes, bytes.Length, out _, out _, out _))
             {
                 return false;
             }
 
-            File.WriteAllBytes(path, bytes);
+            // 解密后只写回正文（去掉头部），得到原始文件
+            File.WriteAllBytes(path, CryptoRuntime.DecryptToBody(bytes, key,
+                CryptoSettings.Instance?.GetProvider() ?? new XorCryptoProvider()));
             return true;
         }
 
         private static bool IsEncrypted(byte[] bytes)
         {
-            if (bytes == null || bytes.Length < Magic.Length)
-            {
-                return false;
-            }
-
-            for (var i = 0; i < Magic.Length; i++)
-            {
-                if (bytes[i] != Magic[i])
-                {
-                    return false;
-                }
-            }
-
-            return true;
+            return bytes != null && bytes.Length >= CryptoFileFormat.HeaderSize &&
+                   bytes[0] == 'A' && bytes[1] == 'C' && bytes[2] == 'R' && bytes[3] == '1';
         }
 
         // ── 批量 ──────────────────────────────────────────────────

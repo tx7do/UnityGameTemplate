@@ -87,7 +87,11 @@ namespace AddressablesCrypto.Editor
             EditorGUILayout.PropertyField(so.FindProperty(nameof(CryptoSettings.Algorithm)),
                 new GUIContent("算法类型（留空=内置异或）"));
 
-            so.ApplyModifiedProperties();
+            if (so.ApplyModifiedProperties())
+            {
+                // 运行期读 Resources 副本，改动后立即同步，否则改了等于没改
+                CryptoEditorMenu.SyncToResources();
+            }
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("挂载", EditorStyles.boldLabel);

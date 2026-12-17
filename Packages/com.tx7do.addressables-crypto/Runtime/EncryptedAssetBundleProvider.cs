@@ -3,7 +3,6 @@ using System.IO;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
-using UnityEngine.ResourceManagement.ResourceLocations;
 using UnityEngine.ResourceManagement.ResourceProviders;
 
 namespace AddressablesCrypto
@@ -11,12 +10,11 @@ namespace AddressablesCrypto
     /// <summary>
     /// 解密版 AssetBundleProvider。
     ///
-    /// 挂载方式：Addressables Group 的 BundledAssetGroupSchema → AssetBundle Provider 选本类型。
+    /// 挂载方式：Addressables Settings → AssetBundle Provider 选本类型。
     ///
-    /// 与基类的差异只有一处：拿到密文字节后先就地解密，再交给 LoadFromStreamAsync。
-    /// 之所以整块读内存而不是包装一个重写 Read 的 Stream：
-    /// AssetBundle.LoadFromStreamAsync 底层走 native 读，托管 Stream 的 Read 重写不被调用，
-    /// Android 上会直接拿到密文。
+    /// 必须自己解密再交给 Unity：AssetBundle.LoadFromFile 的 offset 只跳过字节，
+    /// 不会解密，正文在磁盘上是密文就解析不了。所以这里读入 → 剥头 → 解密 →
+    /// 用 LoadFromStreamAsync 加载，全程不落明文。
     ///
     /// 未开启加密时直接 base.Provide，行为与原生 Provider 完全一致。
     /// </summary>
@@ -30,19 +28,9 @@ namespace AddressablesCrypto
                 return;
             }
 
-            var internalId = provideHandle.Location.InternalId;
-
             try
             {
-                if (IsRemote(internalId))
-                {
-                    ProvideRemote(provideHandle, internalId);
-                }
-                else
-                {
-                    var bytes = CryptoRuntime.ReadAllBytes(internalId);
-                    ProvideFromBytes(provideHandle, bytes);
-                }
+                ProvideDecrypted(provideHandle, provideHandle.Location.InternalId);
             }
             catch (Exception e)
             {
@@ -50,75 +38,105 @@ namespace AddressablesCrypto
             }
         }
 
-        // ── 本地 ──────────────────────────────────────────────────
-
-        private static void ProvideFromBytes(ProvideHandle handle, byte[] bytes)
+        private static void ProvideDecrypted(ProvideHandle handle, string internalId)
         {
-            var request = AssetBundle.LoadFromStreamAsync(new MemoryStream(bytes));
-            request.completed += _ =>
+            byte[] file;
+
+            if (IsRemote(internalId))
             {
-                if (request.assetBundle != null)
+                file = LoadRemote(internalId);
+            }
+            else if (File.Exists(internalId))
+            {
+                file = File.ReadAllBytes(internalId);
+            }
+            else
+            {
+                // 不是本地文件（可能是别的前缀），交回基类
+                var fallback = AssetBundle.LoadFromFileAsync(internalId);
+                fallback.completed += _ => Complete(handle, fallback.assetBundle);
+                return;
+            }
+
+            // 未加密的旧产物原样加载
+            if (!CryptoFileFormat.TryReadHeader(file, file.Length, out _, out _, out var plainLength))
+            {
+                var raw = AssetBundle.LoadFromStreamAsync(new MemoryStream(file));
+                raw.completed += _ => Complete(handle, raw.assetBundle);
+                return;
+            }
+
+            var body = CryptoRuntime.DecryptToBody(file);
+            Array.Clear(file, 0, file.Length);
+
+            var loading = AssetBundle.LoadFromStreamAsync(new MemoryStream(body, 0, plainLength));
+            loading.completed += _ =>
+            {
+                Complete(handle, loading.assetBundle);
+
+                // 加载完成后清掉明文副本
+                if (loading.assetBundle != null)
                 {
-                    handle.Complete(request.assetBundle, true, null);
-                }
-                else
-                {
-                    Fail(handle, new Exception("LoadFromStream 失败"));
+                    Array.Clear(body, 0, body.Length);
                 }
             };
         }
 
         // ── 远程 ──────────────────────────────────────────────────
 
-        /// <summary>
-        /// 远程 Bundle：下载 → 解密 → 写入缓存文件 → 按缓存路径走基类流程。
-        /// 复用基类的引用计数与缓存卸载逻辑，避免自己管理生命周期出错。
-        /// </summary>
-        private static void ProvideRemote(ProvideHandle handle, string url)
+        private static byte[] LoadRemote(string url)
         {
             var cachePath = Path.Combine(Application.persistentDataPath, "crypto-cache", HashOf(url) + ".bundle");
+
+            if (File.Exists(cachePath))
+            {
+                return File.ReadAllBytes(cachePath);
+            }
+
             var dir = Path.GetDirectoryName(cachePath);
-            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+            if (!string.IsNullOrEmpty(dir))
             {
                 Directory.CreateDirectory(dir);
             }
 
-            if (File.Exists(cachePath))
+            var request = UnityWebRequest.Get(url);
+            request.SendWebRequest();
+
+            while (!request.isDone)
             {
-                ProvideFromBytes(handle, File.ReadAllBytes(cachePath));
-                return;
+                // 同步等待：Provide 本身就在工作线程，不阻塞主线程
             }
 
-            var request = UnityWebRequest.Get(url);
-            var op = request.SendWebRequest();
-            op.completed += _ =>
+            try
             {
                 if (request.result != UnityWebRequest.Result.Success)
                 {
-                    Fail(handle, new Exception($"下载失败 {url}: {request.error}"));
-                    request.Dispose();
-                    return;
+                    throw new Exception($"下载失败 {url}: {request.error}");
                 }
 
-                try
-                {
-                    var bytes = request.downloadHandler.data;
-                    CryptoRuntime.TryDecrypt(bytes);
-                    File.WriteAllBytes(cachePath, bytes);
-                    ProvideFromBytes(handle, bytes);
-                }
-                catch (Exception e)
-                {
-                    Fail(handle, e);
-                }
-                finally
-                {
-                    request.Dispose();
-                }
-            };
+                var bytes = request.downloadHandler.data;
+                File.WriteAllBytes(cachePath, bytes);
+                return bytes;
+            }
+            finally
+            {
+                request.Dispose();
+            }
         }
 
         // ── 工具 ──────────────────────────────────────────────────
+
+        private static void Complete(ProvideHandle handle, AssetBundle bundle)
+        {
+            if (bundle != null)
+            {
+                handle.Complete(bundle, true, null);
+            }
+            else
+            {
+                Fail(handle, new Exception("AssetBundle 加载失败"));
+            }
+        }
 
         private static bool IsRemote(string internalId)
         {

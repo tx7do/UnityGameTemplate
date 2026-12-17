@@ -40,14 +40,20 @@
 
 **为什么不像常见做法那样继承 `FileStream` 重写 `Read`？**
 `AssetBundle.LoadFromStreamAsync` 底层是 native 读流，托管 `Stream` 的 `Read` 重写不被调用，Android 上会拿到密文。
-所以本插件走「整块读入 → 就地解密 → `LoadFromStreamAsync(MemoryStream)`」。
-代价是 Bundle 会完整进内存一次。
+所以本插件走「整块读入 → 剥头 → 就地解密 → `LoadFromStreamAsync(MemoryStream)`」。
+代价是 Bundle 会完整进内存一次，加载完成后清零。
+
+**为什么不用 `LoadFromFile(path, crc, offset)` 跳过头部？**
+实测过，`offset` 只是**跳过字节**，不会解密。正文在磁盘上是密文，Unity 按 `UnityFS` 解析直接失败
+（`Unable to read header from archive file`）。
+只有「头部垃圾 + 明文正文」才能纯 offset 加载，那样正文等于没加密。
+所以头部保留只为让格式自描述与幂等，正文一律走解密。
 
 **为什么必须关 CRC？**
 加密改变了文件内容，catalog 里的 CRC 必然失配。挂载 Provider 时会自动关掉 `UseAssetBundleCrc`。
 
-**文件格式**：`ACR1` + 算法标识 + 4 字节 salt + 密文，头部固定 9 字节，文件大小不变。
-头部明文保留，因此解密后的字节流与原始文件完全一致。
+**文件格式**：`ACR1` + 算法标识 + 4 字节 salt + 4 字节原始长度 + 随机填充，头部固定 32 字节，其后为密文。
+头部明文保留，便于自校验与幂等判断；剥掉头部后解密，得到的字节流与原始文件完全一致。
 
 **幂等**：构建期加密会检查魔数，已加密的文件跳过，增量构建安全。
 
