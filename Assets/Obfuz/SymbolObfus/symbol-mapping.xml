@@ -1,0 +1,231 @@
+<mapping>
+  <assembly name="Hot.Game.Shared">
+    <type fullName="$A.$G" newFullName="$b.$G" status="Renamed" />
+    <type fullName="$h" newFullName="$h" status="Renamed">
+      <field signature="[Hot.Game.Shared]$h/$H $V" newName="$AA" />
+      <field signature="[Hot.Game.Shared]$h/$i $w" newName="$bA" />
+    </type>
+    <type fullName="$h/$H" newFullName="$h/$H" status="Renamed" />
+    <type fullName="$h/$i" newFullName="$h/$i" status="Renamed" />
+    <type fullName="$I" newFullName="$K" status="Renamed">
+      <field signature="int $W" newName="$BA" />
+      <field signature="int $x" newName="$cA" />
+      <field signature="int $X" newName="$CA" />
+      <field signature="int $y" newName="$dA" />
+      <field signature="int $Y" newName="$DA" />
+      <field signature="int $z" newName="$eA" />
+    </type>
+    <type fullName="$j" newFullName="$l" status="Renamed" />
+    <type fullName="$J" newFullName="$L" status="Renamed">
+      <field signature="[Hot.Game.Shared]$j $Z" newName="$EA" />
+      <field signature="byte[] $aA" newName="$fA" />
+    </type>
+    <type fullName="$k" newFullName="$m" status="Renamed">
+      <method signature="int $k::@$MA(int, int, int)" newName="$nA" oldStackTraceSignature="$k:$MA(Int32, Int32, Int32)" newStackTraceSignature="$m:$nA(Int32, Int32, Int32)" />
+    </type>
+    <type fullName="$Obfuz$ConstFieldHolder$0" newFullName="$I" status="Renamed">
+      <field signature="int $Obfuz$RVA_Value0" newName="$W" />
+      <field signature="int $Obfuz$RVA_Value1" newName="$x" />
+      <field signature="int $Obfuz$RVA_Value2" newName="$X" />
+      <field signature="int $Obfuz$RVA_Value3" newName="$y" />
+      <field signature="int $Obfuz$RVA_Value4" newName="$Y" />
+      <field signature="int $Obfuz$RVA_Value5" newName="$z" />
+      <field signature="int $Obfuz$RVA_Value6" newName="$FA" />
+      <field signature="int $Obfuz$RVA_Value7" newName="$gA" />
+      <field signature="int $Obfuz$RVA_Value8" newName="$GA" />
+      <field signature="int $Obfuz$RVA_Value9" newName="$hA" />
+      <field signature="int $Obfuz$RVA_Value10" newName="$HA" />
+      <field signature="int $Obfuz$RVA_Value11" newName="$iA" />
+      <field signature="int $Obfuz$RVA_Value12" newName="$IA" />
+      <field signature="int $Obfuz$RVA_Value13" newName="$jA" />
+      <field signature="int $Obfuz$RVA_Value14" newName="$JA" />
+      <field signature="int $Obfuz$RVA_Value15" newName="$kA" />
+      <field signature="int $Obfuz$RVA_Value16" newName="$KA" />
+      <field signature="int $Obfuz$RVA_Value17" newName="$lA" />
+      <field signature="int $Obfuz$RVA_Value18" newName="$LA" />
+      <field signature="int $Obfuz$RVA_Value19" newName="$mA" />
+      <field signature="int $Obfuz$RVA_Value20" newName="$MA" />
+      <field signature="int $Obfuz$RVA_Value21" newName="$nA" />
+      <field signature="int $Obfuz$RVA_Value22" newName="$NA" />
+      <field signature="int $Obfuz$RVA_Value23" newName="$oA" />
+      <field signature="int $Obfuz$RVA_Value24" newName="$OA" />
+      <field signature="int $Obfuz$RVA_Value25" newName="$pA" />
+      <field signature="int $Obfuz$RVA_Value26" newName="$PA" />
+      <field signature="int $Obfuz$RVA_Value27" newName="$qA" />
+      <field signature="int $Obfuz$RVA_Value28" newName="$QA" />
+      <field signature="int $Obfuz$RVA_Value29" newName="$rA" />
+      <field signature="int $Obfuz$RVA_Value30" newName="$RA" />
+    </type>
+    <type fullName="$Obfuz$ProxyCall" newFullName="$k" status="Renamed">
+      <method signature="int $Obfuz$ProxyCall::@$Obfuz$Dispatch_46378_12091355(int, int, int)" newName="$MA" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_46378_12091355(Int32, Int32, Int32)" newStackTraceSignature="$k:$MA(Int32, Int32, Int32)" />
+      <method signature="void $Obfuz$ProxyCall::@$Obfuz$Dispatch_46378_4780505(int, int, int)" newName="$NA" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_46378_4780505(Int32, Int32, Int32)" newStackTraceSignature="$k:$NA(Int32, Int32, Int32)" />
+    </type>
+    <type fullName="$Obfuz$RVA$0" newFullName="$J" status="Renamed">
+      <field signature="[Hot.Game.Shared]$ObfuzRVA$DataHolder2048 $RVA_Data0" newName="$Z" />
+      <field signature="byte[] $RVA_Value0" newName="$aA" />
+      <field signature="[Hot.Game.Shared]$ObfuzRVA$DataHolder2048 $RVA_Data1" newName="$sA" />
+      <field signature="byte[] $RVA_Value1" newName="$SA" />
+    </type>
+    <type fullName="$ObfuzRVA$DataHolder2048" newFullName="$j" status="Renamed" />
+    <type fullName="&lt;PrivateImplementationDetails&gt;" newFullName="$h" status="Renamed">
+      <field signature="[Hot.Game.Shared]&lt;PrivateImplementationDetails&gt;/__StaticArrayInitTypeSize=31 30C1D28909244A1A39F3827278089A9828DCEA2559528974C7B42F02178A4355" newName="$V" />
+      <field signature="[Hot.Game.Shared]&lt;PrivateImplementationDetails&gt;/__StaticArrayInitTypeSize=60 B0593BF6B6C625ABA60E3DBB5D5C557266E983603BF103E917EDCFE354D2F5B8" newName="$w" />
+    </type>
+    <type fullName="&lt;PrivateImplementationDetails&gt;/__StaticArrayInitTypeSize=31" newFullName="$h/$H" status="Renamed" />
+    <type fullName="&lt;PrivateImplementationDetails&gt;/__StaticArrayInitTypeSize=60" newFullName="$h/$i" status="Renamed" />
+    <type fullName="Hot.Game.Shared.SharedInfo" newFullName="$A.$G" status="Renamed" />
+  </assembly>
+  <assembly name="HotUpdate">
+    <type fullName="$Obfuz$ConstFieldHolder$0" newFullName="$F" status="Renamed">
+      <field signature="int $Obfuz$RVA_Value0" newName="$k" />
+      <field signature="int $Obfuz$RVA_Value1" newName="$K" />
+      <field signature="int $Obfuz$RVA_Value2" newName="$l" />
+      <field signature="int $Obfuz$RVA_Value3" newName="$L" />
+      <field signature="int $Obfuz$RVA_Value4" newName="$m" />
+      <field signature="int $Obfuz$RVA_Value5" newName="$M" />
+      <field signature="int $Obfuz$RVA_Value6" newName="$n" />
+      <field signature="int $Obfuz$RVA_Value7" newName="$N" />
+      <field signature="int $Obfuz$RVA_Value8" newName="$o" />
+      <field signature="int $Obfuz$RVA_Value9" newName="$O" />
+      <field signature="int $Obfuz$RVA_Value10" newName="$p" />
+      <field signature="int $Obfuz$RVA_Value11" newName="$P" />
+      <field signature="int $Obfuz$RVA_Value12" newName="$q" />
+      <field signature="int $Obfuz$RVA_Value13" newName="$Q" />
+      <field signature="int $Obfuz$RVA_Value14" newName="$r" />
+      <field signature="int $Obfuz$RVA_Value15" newName="$R" />
+      <field signature="int $Obfuz$RVA_Value16" newName="$s" />
+      <field signature="int $Obfuz$RVA_Value17" newName="$S" />
+      <field signature="int $Obfuz$RVA_Value18" newName="$t" />
+      <field signature="int $Obfuz$RVA_Value19" newName="$T" />
+      <field signature="int $Obfuz$RVA_Value20" newName="$u" />
+      <field signature="int $Obfuz$RVA_Value21" newName="$U" />
+      <field signature="int $Obfuz$RVA_Value22" newName="$v" />
+    </type>
+    <type fullName="$Obfuz$ProxyCall" newFullName="$g" status="Renamed">
+      <method signature="[HotUpdate]HotUpdate.Game.AudioManager $Obfuz$ProxyCall::@$Obfuz$Dispatch_11150_14734037(object, int)" newName="$M" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_11150_14734037(Object, Int32)" newStackTraceSignature="$g:$M(Object, Int32)" />
+      <method signature="[HotUpdate]HotUpdate.Game.GameRuntimeHost $Obfuz$ProxyCall::@$Obfuz$Dispatch_11150_6203570(object, int)" newName="$n" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_11150_6203570(Object, Int32)" newStackTraceSignature="$g:$n(Object, Int32)" />
+      <method signature="bool $Obfuz$ProxyCall::@$Obfuz$Dispatch_11150_12616511(object, int)" newName="$N" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_11150_12616511(Object, Int32)" newStackTraceSignature="$g:$N(Object, Int32)" />
+      <method signature="bool $Obfuz$ProxyCall::@$Obfuz$Dispatch_22824_12616511(int)" newName="$o" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_22824_12616511(Int32)" newStackTraceSignature="$g:$o(Int32)" />
+      <method signature="bool $Obfuz$ProxyCall::@$Obfuz$Dispatch_25763_12616511(int, int)" newName="$O" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_25763_12616511(Int32, Int32)" newStackTraceSignature="$g:$O(Int32, Int32)" />
+      <method signature="bool $Obfuz$ProxyCall::@$Obfuz$Dispatch_2966_12616511(nint, int)" newName="$p" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_2966_12616511(IntPtr, Int32)" newStackTraceSignature="$g:$p(IntPtr, Int32)" />
+      <method signature="bool $Obfuz$ProxyCall::@$Obfuz$Dispatch_36812_12616511(object, object, int)" newName="$P" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_36812_12616511(Object, Object, Int32)" newStackTraceSignature="$g:$P(Object, Object, Int32)" />
+      <method signature="bool $Obfuz$ProxyCall::@$Obfuz$Dispatch_63018_12616511([UnityEngine.CoreModule]UnityEngine.SceneManagement.Scene, int)" newName="$q" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_63018_12616511(Scene, Int32)" newStackTraceSignature="$g:$q(Scene, Int32)" />
+      <method signature="System.Exception $Obfuz$ProxyCall::@$Obfuz$Dispatch_2966_11890076(nint, int)" newName="$Q" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_2966_11890076(IntPtr, Int32)" newStackTraceSignature="$g:$Q(IntPtr, Int32)" />
+      <method signature="int $Obfuz$ProxyCall::@$Obfuz$Dispatch_46378_12091355(int, int, int)" newName="$r" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_46378_12091355(Int32, Int32, Int32)" newStackTraceSignature="$g:$r(Int32, Int32, Int32)" />
+      <method signature="float $Obfuz$ProxyCall::@$Obfuz$Dispatch_22824_3119315(int)" newName="$R" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_22824_3119315(Int32)" newStackTraceSignature="$g:$R(Int32)" />
+      <method signature="string $Obfuz$ProxyCall::@$Obfuz$Dispatch_11150_11558398(object, int)" newName="$s" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_11150_11558398(Object, Int32)" newStackTraceSignature="$g:$s(Object, Int32)" />
+      <method signature="string $Obfuz$ProxyCall::@$Obfuz$Dispatch_12519_11558398(object, byte, int)" newName="$S" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_12519_11558398(Object, Byte, Int32)" newStackTraceSignature="$g:$S(Object, Byte, Int32)" />
+      <method signature="string $Obfuz$ProxyCall::@$Obfuz$Dispatch_22824_11558398(int)" newName="$t" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_22824_11558398(Int32)" newStackTraceSignature="$g:$t(Int32)" />
+      <method signature="string $Obfuz$ProxyCall::@$Obfuz$Dispatch_2966_11558398(nint, int)" newName="$T" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_2966_11558398(IntPtr, Int32)" newStackTraceSignature="$g:$T(IntPtr, Int32)" />
+      <method signature="void $Obfuz$ProxyCall::@$Obfuz$Dispatch_11150_4780505(object, int)" newName="$u" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_11150_4780505(Object, Int32)" newStackTraceSignature="$g:$u(Object, Int32)" />
+      <method signature="void $Obfuz$ProxyCall::@$Obfuz$Dispatch_12519_4780505(object, byte, int)" newName="$U" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_12519_4780505(Object, Byte, Int32)" newStackTraceSignature="$g:$U(Object, Byte, Int32)" />
+      <method signature="void $Obfuz$ProxyCall::@$Obfuz$Dispatch_19129_4780505(object, float, int)" newName="$v" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_19129_4780505(Object, Single, Int32)" newStackTraceSignature="$g:$v(Object, Single, Int32)" />
+      <method signature="void $Obfuz$ProxyCall::@$Obfuz$Dispatch_21745_4780505(object, [UnityEngine.CoreModule]UnityEngine.Vector3, int)" newName="$V" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_21745_4780505(Object, Vector3, Int32)" newStackTraceSignature="$g:$V(Object, Vector3, Int32)" />
+      <method signature="void $Obfuz$ProxyCall::@$Obfuz$Dispatch_22824_4780505(int)" newName="$w" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_22824_4780505(Int32)" newStackTraceSignature="$g:$w(Int32)" />
+      <method signature="void $Obfuz$ProxyCall::@$Obfuz$Dispatch_24520_4780505(object, [UnityEngine.CoreModule]UnityEngine.Vector3, float, int)" newName="$W" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_24520_4780505(Object, Vector3, Single, Int32)" newStackTraceSignature="$g:$W(Object, Vector3, Single, Int32)" />
+      <method signature="void $Obfuz$ProxyCall::@$Obfuz$Dispatch_25763_4780505(int, int)" newName="$x" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_25763_4780505(Int32, Int32)" newStackTraceSignature="$g:$x(Int32, Int32)" />
+      <method signature="void $Obfuz$ProxyCall::@$Obfuz$Dispatch_31188_4780505(object, [UnityEngine.CoreModule]UnityEngine.Color, int)" newName="$X" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_31188_4780505(Object, Color, Int32)" newStackTraceSignature="$g:$X(Object, Color, Int32)" />
+      <method signature="void $Obfuz$ProxyCall::@$Obfuz$Dispatch_33071_4780505(object, object, float, int)" newName="$y" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_33071_4780505(Object, Object, Single, Int32)" newStackTraceSignature="$g:$y(Object, Object, Single, Int32)" />
+      <method signature="void $Obfuz$ProxyCall::@$Obfuz$Dispatch_36812_4780505(object, object, int)" newName="$Y" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_36812_4780505(Object, Object, Int32)" newStackTraceSignature="$g:$Y(Object, Object, Int32)" />
+      <method signature="void $Obfuz$ProxyCall::@$Obfuz$Dispatch_51425_4780505(object, int, int)" newName="$z" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_51425_4780505(Object, Int32, Int32)" newStackTraceSignature="$g:$z(Object, Int32, Int32)" />
+      <method signature="void $Obfuz$ProxyCall::@$Obfuz$Dispatch_52393_4780505(byte, int)" newName="$Z" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_52393_4780505(Byte, Int32)" newStackTraceSignature="$g:$Z(Byte, Int32)" />
+      <method signature="void $Obfuz$ProxyCall::@$Obfuz$Dispatch_59003_4780505(float, int)" newName="$aA" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_59003_4780505(Single, Int32)" newStackTraceSignature="$g:$aA(Single, Int32)" />
+      <method signature="[UnityEngine.CoreModule]UnityEngine.AsyncOperation $Obfuz$ProxyCall::@$Obfuz$Dispatch_51425_6290444(object, int, int)" newName="$AA" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_51425_6290444(Object, Int32, Int32)" newStackTraceSignature="$g:$AA(Object, Int32, Int32)" />
+      <method signature="[UnityEngine.CoreModule]UnityEngine.AsyncOperation $Obfuz$ProxyCall::@$Obfuz$Dispatch_63018_6290444([UnityEngine.CoreModule]UnityEngine.SceneManagement.Scene, int)" newName="$bA" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_63018_6290444(Scene, Int32)" newStackTraceSignature="$g:$bA(Scene, Int32)" />
+      <method signature="[UnityEngine.AudioModule]UnityEngine.AudioClip $Obfuz$ProxyCall::@$Obfuz$Dispatch_11150_6513811(object, int)" newName="$BA" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_11150_6513811(Object, Int32)" newStackTraceSignature="$g:$BA(Object, Int32)" />
+      <method signature="[UnityEngine.AudioModule]UnityEngine.AudioClip $Obfuz$ProxyCall::@$Obfuz$Dispatch_2966_6513811(nint, int)" newName="$cA" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_2966_6513811(IntPtr, Int32)" newStackTraceSignature="$g:$cA(IntPtr, Int32)" />
+      <method signature="[UnityEngine.AudioModule]UnityEngine.AudioSource $Obfuz$ProxyCall::@$Obfuz$Dispatch_11150_3456100(object, int)" newName="$CA" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_11150_3456100(Object, Int32)" newStackTraceSignature="$g:$CA(Object, Int32)" />
+      <method signature="[UnityEngine.CoreModule]UnityEngine.Coroutine $Obfuz$ProxyCall::@$Obfuz$Dispatch_36812_11873513(object, object, int)" newName="$dA" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_36812_11873513(Object, Object, Int32)" newStackTraceSignature="$g:$dA(Object, Object, Int32)" />
+      <method signature="[UnityEngine.CoreModule]UnityEngine.GameObject $Obfuz$ProxyCall::@$Obfuz$Dispatch_11150_11979780(object, int)" newName="$DA" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_11150_11979780(Object, Int32)" newStackTraceSignature="$g:$DA(Object, Int32)" />
+      <method signature="[UnityEngine.CoreModule]UnityEngine.GameObject $Obfuz$ProxyCall::@$Obfuz$Dispatch_2966_11979780(nint, int)" newName="$eA" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_2966_11979780(IntPtr, Int32)" newStackTraceSignature="$g:$eA(IntPtr, Int32)" />
+      <method signature="[UnityEngine.CoreModule]UnityEngine.Material $Obfuz$ProxyCall::@$Obfuz$Dispatch_11150_4258084(object, int)" newName="$EA" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_11150_4258084(Object, Int32)" newStackTraceSignature="$g:$EA(Object, Int32)" />
+      <method signature="[UnityEngine.CoreModule]UnityEngine.Renderer $Obfuz$ProxyCall::@$Obfuz$Dispatch_11150_2056910(object, int)" newName="$fA" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_11150_2056910(Object, Int32)" newStackTraceSignature="$g:$fA(Object, Int32)" />
+      <method signature="[Unity.ResourceManager]UnityEngine.ResourceManagement.AsyncOperations.AsyncOperationHandle`1&lt;[UnityEngine.AudioModule]UnityEngine.AudioClip&gt; $Obfuz$ProxyCall::@$Obfuz$Dispatch_11150_11545737(object, int)" newName="$FA" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_11150_11545737(Object, Int32)" newStackTraceSignature="$g:$FA(Object, Int32)" />
+      <method signature="[Unity.ResourceManager]UnityEngine.ResourceManagement.AsyncOperations.AsyncOperationHandle`1&lt;[UnityEngine.CoreModule]UnityEngine.GameObject&gt; $Obfuz$ProxyCall::@$Obfuz$Dispatch_11922_10369395(object, object, byte, byte, int)" newName="$gA" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_11922_10369395(Object, Object, Byte, Byte, Int32)" newStackTraceSignature="$g:$gA(Object, Object, Byte, Byte, Int32)" />
+      <method signature="[Unity.ResourceManager]UnityEngine.ResourceManagement.AsyncOperations.AsyncOperationStatus $Obfuz$ProxyCall::@$Obfuz$Dispatch_2966_1138601(nint, int)" newName="$GA" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_2966_1138601(IntPtr, Int32)" newStackTraceSignature="$g:$GA(IntPtr, Int32)" />
+      <method signature="[UnityEngine.CoreModule]UnityEngine.SceneManagement.Scene $Obfuz$ProxyCall::@$Obfuz$Dispatch_11150_735318(object, int)" newName="$hA" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_11150_735318(Object, Int32)" newStackTraceSignature="$g:$hA(Object, Int32)" />
+      <method signature="[UnityEngine.CoreModule]UnityEngine.Transform $Obfuz$ProxyCall::@$Obfuz$Dispatch_11150_11509251(object, int)" newName="$HA" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_11150_11509251(Object, Int32)" newStackTraceSignature="$g:$HA(Object, Int32)" />
+      <method signature="[UnityEngine.CoreModule]UnityEngine.Vector3 $Obfuz$ProxyCall::@$Obfuz$Dispatch_22824_590507(int)" newName="$iA" oldStackTraceSignature="$Obfuz$ProxyCall:$Obfuz$Dispatch_22824_590507(Int32)" newStackTraceSignature="$g:$iA(Int32)" />
+    </type>
+    <type fullName="$Obfuz$RVA$0" newFullName="$f" status="Renamed">
+      <field signature="[HotUpdate]$ObfuzRVA$DataHolder2048 $RVA_Data0" newName="$j" />
+      <field signature="byte[] $RVA_Value0" newName="$J" />
+    </type>
+    <type fullName="$ObfuzRVA$DataHolder2048" newFullName="$E" status="Renamed" />
+    <type fullName="&lt;PrivateImplementationDetails&gt;" newFullName="$d" status="Renamed">
+      <field signature="[HotUpdate]&lt;PrivateImplementationDetails&gt;/__StaticArrayInitTypeSize=242 92C8A69CF283E26B12DAA64DEF97931397EB86D6B5542CF65E8CE1DE0C306F3C" newName="$i" />
+      <field signature="[HotUpdate]&lt;PrivateImplementationDetails&gt;/__StaticArrayInitTypeSize=361 C7551EA01F2F149DE2901F214C46177FE770346BF5E77527D7FC7034D30CE893" newName="$I" />
+    </type>
+    <type fullName="&lt;PrivateImplementationDetails&gt;/__StaticArrayInitTypeSize=242" newFullName="$d/$D" status="Renamed" />
+    <type fullName="&lt;PrivateImplementationDetails&gt;/__StaticArrayInitTypeSize=361" newFullName="$d/$e" status="Renamed" />
+    <type fullName="HotUpdate.Game.AudioManager" newFullName="" status="NotRenamed">
+      <field signature="[HotUpdate]HotUpdate.Game.AudioManager _instance" newName="$a" />
+      <field signature="System.Collections.Generic.Dictionary`2&lt;string,[UnityEngine.AudioModule]UnityEngine.AudioClip&gt; _cache" newName="$A" />
+      <field signature="[UnityEngine.AudioModule]UnityEngine.AudioSource _bgm" newName="$b" />
+      <field signature="[UnityEngine.AudioModule]UnityEngine.AudioSource _sfx" newName="$B" />
+      <property signature="[HotUpdate]HotUpdate.Game.AudioManager Instance" newName="$a" />
+      <method signature="[HotUpdate]HotUpdate.Game.AudioManager HotUpdate.Game.AudioManager::@get_Instance()" newName="$a" oldStackTraceSignature="HotUpdate.Game.AudioManager:get_Instance()" newStackTraceSignature="HotUpdate.Game.AudioManager:$a()" />
+      <method signature="void HotUpdate.Game.AudioManager::Preload([HotUpdate]HotUpdate.Game.AudioManager, string)" newName="$A" oldStackTraceSignature="HotUpdate.Game.AudioManager:Preload(String)" newStackTraceSignature="HotUpdate.Game.AudioManager:$A(String)" />
+      <method signature="void HotUpdate.Game.AudioManager::PlayBgm([HotUpdate]HotUpdate.Game.AudioManager, string, float)" newName="$b" oldStackTraceSignature="HotUpdate.Game.AudioManager:PlayBgm(String, Single)" newStackTraceSignature="HotUpdate.Game.AudioManager:$b(String, Single)" />
+      <method signature="void HotUpdate.Game.AudioManager::StopBgm([HotUpdate]HotUpdate.Game.AudioManager)" newName="$B" oldStackTraceSignature="HotUpdate.Game.AudioManager:StopBgm()" newStackTraceSignature="HotUpdate.Game.AudioManager:$B()" />
+      <method signature="void HotUpdate.Game.AudioManager::PlaySfx([HotUpdate]HotUpdate.Game.AudioManager, string)" newName="$c" oldStackTraceSignature="HotUpdate.Game.AudioManager:PlaySfx(String)" newStackTraceSignature="HotUpdate.Game.AudioManager:$c(String)" />
+      <method signature="[UnityEngine.AudioModule]UnityEngine.AudioClip HotUpdate.Game.AudioManager::GetClip([HotUpdate]HotUpdate.Game.AudioManager, string)" newName="$C" oldStackTraceSignature="HotUpdate.Game.AudioManager:GetClip(String)" newStackTraceSignature="HotUpdate.Game.AudioManager:$C(String)" />
+    </type>
+    <type fullName="HotUpdate.Game.GameFlow" newFullName="$a.$a" status="Renamed">
+      <field signature="string _currentScene" newName="$c" />
+      <field signature="bool _switching" newName="$C" />
+      <property signature="string CurrentScene" newName="$a" />
+      <method signature="string HotUpdate.Game.GameFlow::@get_CurrentScene()" newName="$d" oldStackTraceSignature="HotUpdate.Game.GameFlow:get_CurrentScene()" newStackTraceSignature="$a.$a:$d()" />
+      <method signature="void HotUpdate.Game.GameFlow::@LoadLevel(string)" newName="$D" oldStackTraceSignature="HotUpdate.Game.GameFlow:LoadLevel(String)" newStackTraceSignature="$a.$a:$D(String)" />
+      <method signature="void HotUpdate.Game.GameFlow::@Restart()" newName="$e" oldStackTraceSignature="HotUpdate.Game.GameFlow:Restart()" newStackTraceSignature="$a.$a:$e()" />
+      <method signature="System.Collections.IEnumerator HotUpdate.Game.GameFlow::@SwitchRoutine(string)" newName="$E" oldStackTraceSignature="HotUpdate.Game.GameFlow:SwitchRoutine(String)" newStackTraceSignature="$a.$a:$E(String)" />
+    </type>
+    <type fullName="HotUpdate.Game.GameFlow/&lt;SwitchRoutine&gt;d__6" newFullName="$a.$a/$A" status="Renamed">
+      <field signature="int &lt;&gt;1__state" newName="$d" />
+      <field signature="object &lt;&gt;2__current" newName="$D" />
+      <field signature="string sceneAddress" newName="$e" />
+      <field signature="string &lt;previous&gt;5__2" newName="$E" />
+      <property signature="object System.Collections.Generic.IEnumerator&lt;System.Object&gt;.Current" newName="$a" />
+      <property signature="object System.Collections.IEnumerator.Current" newName="$A" />
+      <method signature="void HotUpdate.Game.GameFlow/&lt;SwitchRoutine&gt;d__6::System.IDisposable.Dispose([HotUpdate]HotUpdate.Game.GameFlow/&lt;SwitchRoutine&gt;d__6)" newName="$IA" oldStackTraceSignature="HotUpdate.Game.&lt;SwitchRoutine&gt;d__6:System.IDisposable.Dispose()" newStackTraceSignature="$a.$A:$IA()" />
+      <method signature="object HotUpdate.Game.GameFlow/&lt;SwitchRoutine&gt;d__6::System.Collections.Generic.IEnumerator&lt;System.Object&gt;.get_Current([HotUpdate]HotUpdate.Game.GameFlow/&lt;SwitchRoutine&gt;d__6)" newName="$jA" oldStackTraceSignature="HotUpdate.Game.&lt;SwitchRoutine&gt;d__6:System.Collections.Generic.IEnumerator&lt;System.Object&gt;.get_Current()" newStackTraceSignature="$a.$A:$jA()" />
+      <method signature="void HotUpdate.Game.GameFlow/&lt;SwitchRoutine&gt;d__6::System.Collections.IEnumerator.Reset([HotUpdate]HotUpdate.Game.GameFlow/&lt;SwitchRoutine&gt;d__6)" newName="$JA" oldStackTraceSignature="HotUpdate.Game.&lt;SwitchRoutine&gt;d__6:System.Collections.IEnumerator.Reset()" newStackTraceSignature="$a.$A:$JA()" />
+      <method signature="object HotUpdate.Game.GameFlow/&lt;SwitchRoutine&gt;d__6::System.Collections.IEnumerator.get_Current([HotUpdate]HotUpdate.Game.GameFlow/&lt;SwitchRoutine&gt;d__6)" newName="$kA" oldStackTraceSignature="HotUpdate.Game.&lt;SwitchRoutine&gt;d__6:System.Collections.IEnumerator.get_Current()" newStackTraceSignature="$a.$A:$kA()" />
+    </type>
+    <type fullName="HotUpdate.Game.GameMain" newFullName="" status="NotRenamed">
+      <field signature="bool _initialized" newName="$F" />
+    </type>
+    <type fullName="HotUpdate.Game.GamePause" newFullName="$a.$B" status="Renamed">
+      <field signature="bool &lt;IsPaused&gt;k__BackingField" newName="$g" />
+      <property signature="bool IsPaused" newName="$a" />
+      <method signature="bool HotUpdate.Game.GamePause::@get_IsPaused()" newName="$h" oldStackTraceSignature="HotUpdate.Game.GamePause:get_IsPaused()" newStackTraceSignature="$a.$B:$h()" />
+      <method signature="void HotUpdate.Game.GamePause::@set_IsPaused(bool)" newName="$H" oldStackTraceSignature="HotUpdate.Game.GamePause:set_IsPaused(Boolean)" newStackTraceSignature="$a.$B:$H(Boolean)" />
+      <method signature="void HotUpdate.Game.GamePause::@Pause()" newName="$i" oldStackTraceSignature="HotUpdate.Game.GamePause:Pause()" newStackTraceSignature="$a.$B:$i()" />
+      <method signature="void HotUpdate.Game.GamePause::@Resume()" newName="$I" oldStackTraceSignature="HotUpdate.Game.GamePause:Resume()" newStackTraceSignature="$a.$B:$I()" />
+      <method signature="void HotUpdate.Game.GamePause::@Toggle()" newName="$j" oldStackTraceSignature="HotUpdate.Game.GamePause:Toggle()" newStackTraceSignature="$a.$B:$j()" />
+    </type>
+    <type fullName="HotUpdate.Game.GameRuntimeHost" newFullName="" status="NotRenamed">
+      <field signature="[HotUpdate]HotUpdate.Game.GameRuntimeHost _instance" newName="$f" />
+    </type>
+    <type fullName="HotUpdate.Game.SaveSystem" newFullName="$a.$c" status="Renamed">
+      <property signature="string SaveDir" newName="$a" />
+      <method signature="string HotUpdate.Game.SaveSystem::@get_SaveDir()" newName="$J" oldStackTraceSignature="HotUpdate.Game.SaveSystem:get_SaveDir()" newStackTraceSignature="$a.$c:$J()" />
+      <method signature="bool HotUpdate.Game.SaveSystem::@Has(string)" newName="$k" oldStackTraceSignature="HotUpdate.Game.SaveSystem:Has(String)" newStackTraceSignature="$a.$c:$k(String)" />
+      <method signature="!!0 HotUpdate.Game.SaveSystem::@Load`1(string)" newName="$K" oldStackTraceSignature="HotUpdate.Game.SaveSystem:Load(String)" newStackTraceSignature="$a.$c:$K(String)" />
+      <method signature="void HotUpdate.Game.SaveSystem::@Save`1(string, !!0)" newName="$l" oldStackTraceSignature="HotUpdate.Game.SaveSystem:Save(String, T)" newStackTraceSignature="$a.$c:$l(String, T)" />
+      <method signature="void HotUpdate.Game.SaveSystem::@Delete(string)" newName="$L" oldStackTraceSignature="HotUpdate.Game.SaveSystem:Delete(String)" newStackTraceSignature="$a.$c:$L(String)" />
+      <method signature="string HotUpdate.Game.SaveSystem::@PathFor(string)" newName="$m" oldStackTraceSignature="HotUpdate.Game.SaveSystem:PathFor(String)" newStackTraceSignature="$a.$c:$m(String)" />
+    </type>
+    <type fullName="HotUpdate.Game.SceneProbe/&lt;Start&gt;d__1" newFullName="HotUpdate.Game.SceneProbe/$C" status="Renamed">
+      <field signature="int &lt;&gt;1__state" newName="$G" />
+      <field signature="object &lt;&gt;2__current" newName="$h" />
+      <field signature="[Unity.ResourceManager]UnityEngine.ResourceManagement.AsyncOperations.AsyncOperationHandle`1&lt;[UnityEngine.CoreModule]UnityEngine.GameObject&gt; &lt;handle&gt;5__2" newName="$H" />
+      <property signature="object System.Collections.Generic.IEnumerator&lt;System.Object&gt;.Current" newName="$a" />
+      <property signature="object System.Collections.IEnumerator.Current" newName="$A" />
+      <method signature="void HotUpdate.Game.SceneProbe/&lt;Start&gt;d__1::System.IDisposable.Dispose([HotUpdate]HotUpdate.Game.SceneProbe/&lt;Start&gt;d__1)" newName="$KA" oldStackTraceSignature="HotUpdate.Game.&lt;Start&gt;d__1:System.IDisposable.Dispose()" newStackTraceSignature="HotUpdate.Game.$C:$KA()" />
+      <method signature="object HotUpdate.Game.SceneProbe/&lt;Start&gt;d__1::System.Collections.Generic.IEnumerator&lt;System.Object&gt;.get_Current([HotUpdate]HotUpdate.Game.SceneProbe/&lt;Start&gt;d__1)" newName="$lA" oldStackTraceSignature="HotUpdate.Game.&lt;Start&gt;d__1:System.Collections.Generic.IEnumerator&lt;System.Object&gt;.get_Current()" newStackTraceSignature="HotUpdate.Game.$C:$lA()" />
+      <method signature="void HotUpdate.Game.SceneProbe/&lt;Start&gt;d__1::System.Collections.IEnumerator.Reset([HotUpdate]HotUpdate.Game.SceneProbe/&lt;Start&gt;d__1)" newName="$LA" oldStackTraceSignature="HotUpdate.Game.&lt;Start&gt;d__1:System.Collections.IEnumerator.Reset()" newStackTraceSignature="HotUpdate.Game.$C:$LA()" />
+      <method signature="object HotUpdate.Game.SceneProbe/&lt;Start&gt;d__1::System.Collections.IEnumerator.get_Current([HotUpdate]HotUpdate.Game.SceneProbe/&lt;Start&gt;d__1)" newName="$mA" oldStackTraceSignature="HotUpdate.Game.&lt;Start&gt;d__1:System.Collections.IEnumerator.get_Current()" newStackTraceSignature="HotUpdate.Game.$C:$mA()" />
+    </type>
+  </assembly>
+</mapping>

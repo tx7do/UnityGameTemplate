@@ -84,8 +84,22 @@ namespace AddressablesCrypto.Editor
                 EditorGUILayout.HelpBox("密钥为空，加密不会生效。", MessageType.Warning);
             }
 
-            EditorGUILayout.PropertyField(so.FindProperty(nameof(CryptoSettings.Algorithm)),
-                new GUIContent("算法类型（留空=内置异或）"));
+            var algoProp = so.FindProperty(nameof(CryptoSettings.Algorithm));
+            EditorGUILayout.PropertyField(algoProp, new GUIContent("算法类型（留空=内置 AES-CTR）"));
+
+            // 常用算法快捷填充，省得手敲类型全名
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("AES-CTR（推荐）"))
+            {
+                algoProp.stringValue = typeof(AesCtrCryptoProvider).FullName;
+            }
+
+            if (GUILayout.Button("异或（兼容旧产物）"))
+            {
+                algoProp.stringValue = typeof(XorCryptoProvider).FullName;
+            }
+
+            EditorGUILayout.EndHorizontal();
 
             if (so.ApplyModifiedProperties())
             {

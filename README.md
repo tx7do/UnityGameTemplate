@@ -33,6 +33,7 @@ python tools/new_game.py mygame "我的游戏"   # 或 Unity 菜单 Game/新建�
 | 场景内容探针（验证热更闭环，可删） | `Assets/Scripts/HotUpdate/Game/SceneProbe.cs`、`SmokeProbe.cs` |
 | 新建游戏脚手架 | `tools/new_game.py`、菜单 `Game/新建游戏…` |
 | 资源/源码加密（默认关闭） | `Packages/com.tx7do.addressables-crypto/`，见 [docs/CRYPTO.md](docs/CRYPTO.md) |
+| 热更 DLL 混淆（默认关闭） | 同上，`ObfuscateHotUpdateDlls` 勾选后接 Obfuz |
 | 出包 / 存档目录 / 日志目录 | 菜单 `Game/…` |
 
 容器、热更、版本门禁、离线兜底、失败重试这些底层机制已经写好并测过，

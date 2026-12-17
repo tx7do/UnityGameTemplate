@@ -42,7 +42,7 @@ namespace AddressablesCrypto.Editor
             }
 
             var key = System.Text.Encoding.UTF8.GetBytes("test-key-123456");
-            var provider = new XorCryptoProvider();
+            var provider = new AesCtrCryptoProvider();
 
             var buf = CryptoFileFormat.Encrypt(original, key, provider, 0x12345678);
 
@@ -69,7 +69,7 @@ namespace AddressablesCrypto.Editor
             // offset 加载路径：剥掉头部后应能解回原文
             var body = new byte[original.Length];
             System.Buffer.BlockCopy(buf, CryptoFileFormat.HeaderSize, body, 0, body.Length);
-            CryptoFileFormat.TryDecryptInPlace(buf, buf.Length, key, out _);
+            CryptoFileFormat.TryDecryptInPlace(buf, buf.Length, key, provider, out _);
             System.Buffer.BlockCopy(buf, CryptoFileFormat.HeaderSize, body, 0, body.Length);
             if (!System.Linq.Enumerable.SequenceEqual(body, original))
             {
@@ -78,7 +78,7 @@ namespace AddressablesCrypto.Editor
             }
 
             // 头部可独立解析，且长度字段正确
-            if (!CryptoFileFormat.TryReadHeader(buf, buf.Length, out _, out _, out var len) || len != original.Length)
+            if (!CryptoFileFormat.TryReadHeader(buf, buf.Length, provider, out _, out _, out var len) || len != original.Length)
             {
                 Debug.LogError("[Smoke] 头部解析失败");
                 failures++;
@@ -116,13 +116,54 @@ namespace AddressablesCrypto.Editor
             Directory.Delete(dir, true);
 
             // 4. 非加密数据应被识别为不需要解密
-            if (CryptoFileFormat.TryDecryptInPlace(new byte[] { 1, 2, 3 }, 3, key, out _))
+            if (CryptoFileFormat.TryDecryptInPlace(new byte[] { 1, 2, 3 }, 3, key, provider, out _))
             {
                 Debug.LogError("[Smoke] 明文被误判为密文");
                 failures++;
             }
 
-            // 5. 未配置时不应崩
+            // 5. AES-CTR：往返
+            var aes = provider;
+            var abuf = (byte[])original.Clone();
+            aes.Transform(abuf, 0, abuf.Length, 0, key);
+            if (BodyEquals(abuf, original))
+            {
+                Debug.LogError("[Smoke] AES-CTR 未改变数据");
+                failures++;
+            }
+
+            aes.Transform(abuf, 0, abuf.Length, 0, key);
+            if (!BodyEquals(abuf, original))
+            {
+                Debug.LogError("[Smoke] AES-CTR 往返失败");
+                failures++;
+            }
+
+            // 6. AES-CTR 必须按块无关：分段解与整段解结果一致
+            var whole = (byte[])original.Clone();
+            aes.Transform(whole, 0, whole.Length, 0, key);
+
+            var split = (byte[])original.Clone();
+            aes.Transform(split, 0, 7, 0, key);
+            aes.Transform(split, 7, 19, 7, key);
+            aes.Transform(split, 26, split.Length - 26, 26, key);
+            if (!BodyEquals(whole, split))
+            {
+                Debug.LogError("[Smoke] AES-CTR 分段结果与整段不一致（不满足按块无关）");
+                failures++;
+            }
+
+            // 7. 同明文、不同 salt（混入 key）必须得到不同密文
+            var k2 = key.Concat(new byte[] { 1, 2, 3, 4 }).ToArray();
+            var other = (byte[])original.Clone();
+            aes.Transform(other, 0, other.Length, 0, k2);
+            if (BodyEquals(whole, other))
+            {
+                Debug.LogError("[Smoke] 不同 salt 得到相同密文");
+                failures++;
+            }
+
+            // 8. 未配置时不应崩
             if (CryptoSettings.IsActive)
             {
                 Debug.Log("[Smoke] 当前已开启加密（配置存在）");

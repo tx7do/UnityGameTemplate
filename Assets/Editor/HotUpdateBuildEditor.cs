@@ -233,6 +233,8 @@ namespace EditorTools
         [MenuItem(MenuRoot + "2. HybridCLR Generate/All")]
         public static void GenerateHybridCLRAll()
         {
+            // AOT 裁剪阶段会触发 Obfuz 的构建后钩子，配置必须先就绪
+            HotUpdateObfuscator.Prepare();
             PrebuildCommand.GenerateAll();
             Debug.Log("HybridCLR Generate/All 完成");
         }
@@ -249,6 +251,11 @@ namespace EditorTools
             // 编译产物是否齐全在 GenerateServerOutput/拷贝时按 games.json 校验
             var definitions = LoadGameDefinitions();
             ValidateDefinitions(definitions);
+
+            // 混淆必须在拷贝与 MD5 之前：它改变 DLL 内容
+            var targets = CollectRequiredDllNames(definitions)
+                .Select(n => Path.GetFileNameWithoutExtension(n));
+            HotUpdateObfuscator.Obfuscate(HotUpdateDllSourceDir, targets);
         }
 
         /// <summary>

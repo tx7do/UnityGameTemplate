@@ -5,6 +5,7 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
     // {{ AOT assemblies
     public static readonly IReadOnlyList<string> PatchedAOTAssemblyList = new List<string>
     {
+        "Obfuz.Runtime.dll",
         "System.Core.dll",
         "System.dll",
         "Unity.Addressables.dll",
@@ -22,6 +23,7 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
     // DelegateList<UnityEngine.ResourceManagement.AsyncOperations.AsyncOperationHandle<object>>
     // DelegateList<UnityEngine.ResourceManagement.AsyncOperations.AsyncOperationHandle>
     // DelegateList<float>
+    // Obfuz.EncryptionService<Obfuz.DefaultStaticEncryptionScope>
     // System.Action<UnityEngine.ResourceManagement.AsyncOperations.AsyncOperationHandle,object>
     // System.Action<UnityEngine.ResourceManagement.AsyncOperations.AsyncOperationHandle<object>>
     // System.Action<UnityEngine.ResourceManagement.AsyncOperations.AsyncOperationHandle>

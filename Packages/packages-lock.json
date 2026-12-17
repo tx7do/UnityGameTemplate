@@ -7,6 +7,13 @@
       "dependencies": {},
       "hash": "9abb5d12ef71c9bf1b4035cb99e28d2fc0219dad"
     },
+    "com.code-philosophy.obfuz": {
+      "version": "https://github.com/focus-creative-games/obfuz.git#v4.0.0",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "6912a92df4b3081d1b1db7f60ec7f3db92aa0d81"
+    },
     "com.tx7do.addressables-crypto": {
       "version": "file:com.tx7do.addressables-crypto",
       "depth": 0,

@@ -60,12 +60,21 @@ namespace AddressablesCrypto
         /// <returns>true 表示做过解密</returns>
         public static bool TryDecryptInPlace(byte[] buffer, int length, byte[] key, out ICryptoProvider provider)
         {
+            return TryDecryptInPlace(buffer, length, key, null, out provider);
+        }
+
+        /// <summary>显式指定算法实现（构建期工具与测试用）。</summary>
+        public static bool TryDecryptInPlace(byte[] buffer, int length, byte[] key, ICryptoProvider expected,
+            out ICryptoProvider provider)
+        {
             provider = null;
 
-            if (!TryReadHeader(buffer, length, out provider, out var fileSalt, out var plainLength))
+            if (!TryReadHeader(buffer, length, expected, out var used, out var fileSalt, out var plainLength))
             {
                 return false;
             }
+
+            provider = used;
 
             provider.Transform(buffer, HeaderSize, plainLength, HeaderSize, MixKey(key, fileSalt));
             return true;
@@ -76,6 +85,13 @@ namespace AddressablesCrypto
         /// </summary>
         public static bool TryReadHeader(byte[] buffer, int length, out ICryptoProvider provider,
             out int fileSalt, out int plainLength)
+        {
+            return TryReadHeader(buffer, length, null, out provider, out fileSalt, out plainLength);
+        }
+
+        /// <summary>显式指定算法实现，不依赖全局配置（构建期工具与测试用）。</summary>
+        public static bool TryReadHeader(byte[] buffer, int length, ICryptoProvider expected,
+            out ICryptoProvider provider, out int fileSalt, out int plainLength)
         {
             provider = null;
             fileSalt = 0;
@@ -94,7 +110,8 @@ namespace AddressablesCrypto
                 }
             }
 
-            provider = ResolveProvider(buffer[4], out var known);
+            provider = expected ?? CryptoSettings.Instance?.GetProvider() ?? new AesCtrCryptoProvider();
+            var known = provider.AlgorithmId == buffer[4];
             if (!known)
             {
                 throw new InvalidDataException(
@@ -138,13 +155,6 @@ namespace AddressablesCrypto
             key.CopyTo(mixed, 0);
             WriteInt(mixed, key.Length, fileSalt);
             return mixed;
-        }
-
-        private static ICryptoProvider ResolveProvider(byte algorithmId, out bool known)
-        {
-            var configured = CryptoSettings.Instance?.GetProvider() ?? new XorCryptoProvider();
-            known = configured.AlgorithmId == algorithmId;
-            return configured;
         }
 
         private static void WriteInt(byte[] buffer, int offset, int value)

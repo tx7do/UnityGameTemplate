@@ -26,10 +26,13 @@ namespace AddressablesCrypto
         [Tooltip("加密热更 DLL 与内置兜底 DLL（源码加密）。")]
         public bool EncryptHotUpdateDlls = true;
 
+        [Tooltip("打包热更 DLL 时先跑 Obfuz 混淆（需另装 com.code-philosophy.obfuz）。混淆在前、加密在后。")]
+        public bool ObfuscateHotUpdateDlls;
+
         [Tooltip("密钥（十六进制或任意字符串均可）。留空则跳过加密。")]
         public string Key = "";
 
-        [Tooltip("算法。留空 = 内置异或示例。")]
+        [Tooltip("算法。留空 = 内置 AES-CTR。异或仅用于兼容旧产物。")]
         public string Algorithm = "";
 
         // ── 运行期缓存 ────────────────────────────────────────────
@@ -90,7 +93,7 @@ namespace AddressablesCrypto
                 }
             }
 
-            _provider ??= new XorCryptoProvider();
+            _provider ??= new AesCtrCryptoProvider();
             return _provider;
         }
 

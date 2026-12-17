@@ -15,6 +15,9 @@ namespace HotUpdate.Game
     /// - 需要常驻的逻辑（服务连接、存档加载、全局对象）可以在这里创建 DontDestroyOnLoad 对象。
     /// - 返回大厅用 GameRuntime.RequestReturnToHall()，见 Exit() 注释。
     /// </summary>
+    // 容器按全名反射调用 Run/Exit，类型名与方法名必须保留；
+    // 方法体仍会被混淆，不影响保护效果
+    [Obfuz.ObfuzIgnore(Obfuz.ObfuzScope.TypeName | Obfuz.ObfuzScope.MethodName)]
     public static class GameMain
     {
         private static bool _initialized;

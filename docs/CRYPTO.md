@@ -20,13 +20,17 @@
 | `EnableEncryption` | 总开关。关闭时全链路透传 |
 | `EncryptBundles` | 加密 Addressables 产出的 Bundle 与 catalog |
 | `EncryptHotUpdateDlls` | 加密热更 DLL（StreamingAssets 兜底 + 服务器输出） |
+| `ObfuscateHotUpdateDlls` | 构建期用 Obfuz 混淆热更 DLL，见「混淆」 |
 | `Key` | 密钥。留空则加密不生效 |
-| `Algorithm` | `ICryptoProvider` 实现的全限定类型名。留空 = 内置异或 |
+| `Algorithm` | `ICryptoProvider` 实现的全限定类型名。留空 = 内置 AES-CTR |
 
 ## 算法
 
-默认 `XorCryptoProvider`：按偏移派生密钥流，每个文件带随机 salt。
-够挡 `AssetStudio` 路人，挡不住定向破解。
+默认 `AesCtrCryptoProvider`：AES-256-CTR，密钥经 PBKDF2-HMAC-SHA256 派生，每个文件带随机 salt。
+
+> 两者都是流式密码，已知明文都只能还原被覆盖的那段。差别在密钥流来源：
+> 异或的密钥流是密钥本身循环，**密钥一泄露等于全泄**；AES 的密钥流由 AES 生成，密钥不可反推。
+> 所以默认用 AES。`XorCryptoProvider` 仍保留，可在 `Algorithm` 里切回去（更省 CPU）。
 
 要更强的强度，实现 `ICryptoProvider` 后在 `Algorithm` 里填类型名即可：
 
@@ -34,7 +38,37 @@
 - 构建期与运行期必须用同一个实现，文件头里有算法标识，不一致会直接抛错
 - 换算法后要重新构建全部 Bundle 与 DLL
 
-> 加密只提高扒包成本，不防破解。真正的保护要靠混淆（如 Obfuz）与密钥下发。
+> 加密只提高扒包成本，不防破解。真正的保护要靠混淆与密钥下发。
+
+## 混淆
+
+加密管「文件打不开」，混淆管「打开了也读不懂」。只加密不混淆，攻击者剥掉加密后
+拿到的 DLL 符号完整、逻辑可读，改起来毫无门槛。所以两者要一起用。
+
+勾上 `ObfuscateHotUpdateDlls` 后，`HotUpdateBuildEditor` 会在加密**之前**对热更 DLL 跑 Obfuz。
+顺序不能反：先混淆后加密，混淆改变内容，MD5 也记在最后。
+
+依赖：`Packages/manifest.json` 里已有 `com.code-philosophy.obfuz`。
+首次使用会自动生成加密虚拟机代码与密钥文件（`Assets/Obfuz/`、`Assets/Resources/Obfuz/`），
+这些产物**必须提交**，否则重新生成后旧包解不开。
+
+注意 Obfuz 密钥（`Assets/Resources/Obfuz/*.bytes`）与 `ProjectSettings/Obfuz.asset` 会进仓库。
+它们保护的是字符串与代码，不是文件本身，公开不致命；真要藏，就在正式项目里把它们加进 `.gitignore`
+并另存一份私密副本。`CryptoSettings.asset`（真正的密钥）仍然默认忽略。
+
+**入口必须保留符号。** 容器按全名反射调用 `games.json` 里的 `entryClass/entryMethod`，
+混淆会改名。所以热更入口类型要标：
+
+```csharp
+[Obfuz.ObfuzIgnore(Obfuz.ObfuzScope.TypeName | Obfuz.ObfuzScope.MethodName)]
+public static class GameMain
+```
+
+方法体照常混淆，不影响保护强度。同理，任何靠 `Type.GetType` / 反射查找的名字都要标。
+
+`Obfuz.Runtime` 不参与混淆（它由 AOT 侧提供，混淆它会让所有引用方都要登记）。
+构建期钩子依赖 `ProjectSettings/Obfuz.asset` 存在，缺失会在 AOT 裁剪阶段空引用，
+`HotUpdateObfuscator.Prepare()` 会在流程最前面把它补齐并落盘。
 
 ## 实现要点
 
