@@ -100,6 +100,28 @@ namespace EditorTools
                 return false;
             }
 
+            // 防重复混淆。
+            //
+            // 混淆是原地覆盖源目录的，而 CompileDll 每次都会重写源 DLL
+            // （时间戳变、内容却可能已经是上一轮混淆过的）。不做判重的话
+            // 每打包一次就在混淆产物上再叠一层，类型名越滚越乱。
+            //
+            // 判据用「源 DLL 内容哈希」而不是时间戳：哈希相同就说明
+            // 这次编译产出与上次被混淆时一模一样，再混淆就是重复劳动。
+            // 标记里存的是「混淆后」的产物哈希。源目录里的 DLL 与它相同
+            // 就说明当前就是混淆产物，不必再混淆。
+            //
+            // 标记放在 Library/Obfuz 下而不是 dllDir：CompileDll 会重建输出目录，
+            // 放在那儿每次都会被清掉，判重形同虚设。
+            var stamp = Path.Combine("Library", "Obfuz", "hotupdate-obfuscated.md5");
+            Directory.CreateDirectory(Path.GetDirectoryName(stamp));
+            var currentHash = HashFiles(dllDir, existing);
+            if (File.Exists(stamp) && File.ReadAllText(stamp) == currentHash)
+            {
+                Debug.Log("[Obfuscate] 产物已是混淆过的版本，跳过");
+                return false;
+            }
+
             var builder = ObfuscatorBuilder.FromObfuzSettings(
                 settings, EditorUserBuildSettings.activeBuildTarget, true, true);
 
@@ -137,6 +159,12 @@ namespace EditorTools
                     count++;
                 }
 
+                if (count > 0)
+                {
+                    // 记下混淆后的产物哈希，供下次判重
+                    File.WriteAllText(stamp, HashFiles(dllDir, existing));
+                }
+
                 Debug.Log($"[Obfuscate] 已混淆 {count} 个热更 DLL");
                 return count > 0;
             }
@@ -145,6 +173,20 @@ namespace EditorTools
                 facade.assembliesToObfuscate.Clear();
                 facade.assembliesToObfuscate.AddRange(original);
             }
+        }
+
+        /// <summary>把若干 DLL 的字节拼起来算一个哈希，用于判断产物是否与上次一致。</summary>
+        private static string HashFiles(string dir, string[] names)
+        {
+            using var md5 = System.Security.Cryptography.MD5.Create();
+            foreach (var name in names.OrderBy(n => n))
+            {
+                var bytes = File.ReadAllBytes(Path.Combine(dir, name + ".dll"));
+                md5.TransformBlock(bytes, 0, bytes.Length, null, 0);
+            }
+
+            md5.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
+            return BitConverter.ToString(md5.Hash).Replace("-", "");
         }
 
         private static bool HasGeneratedVm()

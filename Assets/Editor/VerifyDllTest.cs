@@ -9,8 +9,11 @@ namespace EditorTools
     {
         public static void Run()
         {
-            var f = Path.GetFullPath("HybridCLRData/ServerOutput/HotUpdate.dll");
-            var plain = AddressablesCrypto.CryptoRuntime.DecryptToBody(File.ReadAllBytes(f));
+            var dir = Path.GetFullPath("HybridCLRData/ServerOutput");
+            var f = Path.Combine(dir, "HotUpdate.dll");
+
+            // 与运行期一致：有注册表密钥就用它（打包可能开了轮换），否则用内嵌密钥
+            var plain = DecryptLikeRuntime(f, dir);
 
             var fail = 0;
             if (plain == null || plain.Length < 2 || plain[0] != 'M' || plain[1] != 'Z')
@@ -30,6 +33,29 @@ namespace EditorTools
 
             Debug.Log(fail == 0 ? "[VerifyDll] PASS" : $"[VerifyDll] FAIL {fail}");
             EditorApplication.Exit(fail == 0 ? 0 : 1);
+        }
+
+        /// <summary>按运行期的取钥顺序解密：注册表 cryptoKey 优先，回落内嵌 Key。</summary>
+        private static byte[] DecryptLikeRuntime(string dllPath, string serverDir)
+        {
+            var bytes = File.ReadAllBytes(dllPath);
+            var registryPath = Path.Combine(serverDir, "games.json");
+
+            if (File.Exists(registryPath))
+            {
+                var registry = JsonUtility.FromJson<Main.Games.GameRegistry>(File.ReadAllText(registryPath));
+                if (!string.IsNullOrEmpty(registry?.cryptoKey))
+                {
+                    Debug.Log("[VerifyDll] 使用注册表密钥解密");
+                    return AddressablesCrypto.CryptoRuntime.DecryptToBody(
+                        bytes,
+                        System.Text.Encoding.UTF8.GetBytes(registry.cryptoKey),
+                        new AddressablesCrypto.AesCtrCryptoProvider());
+                }
+            }
+
+            Debug.Log("[VerifyDll] 使用内嵌密钥解密");
+            return AddressablesCrypto.CryptoRuntime.DecryptToBody(bytes);
         }
     }
 }

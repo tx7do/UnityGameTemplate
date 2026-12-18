@@ -84,6 +84,23 @@ namespace AddressablesCrypto.Editor
                 EditorGUILayout.HelpBox("密钥为空，加密不会生效。", MessageType.Warning);
             }
 
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("密钥来源（可叠加，强的优先）", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(so.FindProperty(nameof(CryptoSettings.UseServerKey)),
+                new GUIContent("登录下发（最强）", "业务侧登录成功后调 ServerKeySource.SetKey 注入"));
+            EditorGUILayout.PropertyField(so.FindProperty(nameof(CryptoSettings.UseRegistryKey)),
+                new GUIContent("随注册表下发", "密钥写进 games.json，改服务器即可换钥"));
+            EditorGUILayout.PropertyField(so.FindProperty(nameof(CryptoSettings.RotateKeyByVersion)),
+                new GUIContent("按版本轮换", "实际密钥 = Hash(密钥 + 版本)，一次泄露不毁全部"));
+            EditorGUILayout.HelpBox(
+                "始终保留「内嵌密钥」作为兜底：上面两个来源都拿不到时会回落到 Key 字段。",
+                MessageType.Info);
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("文件格式", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(so.FindProperty(nameof(CryptoSettings.StripHeader)),
+                new GUIContent("去掉自描述头", "文件里只剩 5 字节魔数，不写 salt/长度；换算法需全量重打"));
+
             var algoProp = so.FindProperty(nameof(CryptoSettings.Algorithm));
             EditorGUILayout.PropertyField(algoProp, new GUIContent("算法类型（留空=内置 AES-CTR）"));
 

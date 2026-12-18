@@ -21,6 +21,10 @@
 | `EncryptBundles` | 加密 Addressables 产出的 Bundle 与 catalog |
 | `EncryptHotUpdateDlls` | 加密热更 DLL（StreamingAssets 兜底 + 服务器输出） |
 | `ObfuscateHotUpdateDlls` | 构建期用 Obfuz 混淆热更 DLL，见「混淆」 |
+| `UseRegistryKey` | 启用随 `games.json` 下发的密钥，见「密钥来源」 |
+| `UseServerKey` | 启用登录接口下发的密钥，见「密钥来源」 |
+| `RotateKeyByVersion` | 按版本轮换密钥，一次泄露不毁全部 |
+| `StripHeader` | 去掉自描述头，文件只留 5 字节魔数 |
 | `Key` | 密钥。留空则加密不生效 |
 | `Algorithm` | `ICryptoProvider` 实现的全限定类型名。留空 = 内置 AES-CTR |
 
@@ -39,6 +43,56 @@
 - 换算法后要重新构建全部 Bundle 与 DLL
 
 > 加密只提高扒包成本，不防破解。真正的保护要靠混淆与密钥下发。
+
+## 密钥来源（可组合）
+
+客户端加密的命门从来不是算法，而是**密钥放在哪**。
+硬编码进包的密钥，解包后 `strings` 一下就能看到——加密再强也白搭。
+所以密钥来源做成可插拔，按优先级叠成一条链，弱的自动兜底：
+
+| 来源 | 密钥在哪 | 强度 | 何时用 |
+|---|---|---|---|
+| `Server` | 登录接口下发，客户端不落盘 | 最强 | 有账号体系 |
+| `Registry` | 随 `games.json` 下发 | 中 | 无账号体系 |
+| `Embedded` | `CryptoSettings.Key`，随包发布 | 最低 | 开发期 / 单机 |
+
+三者不是单选，而是**按优先级叠加**：
+
+```
+Server → Registry → Embedded
+```
+
+开启 `UseServerKey` 与 `UseRegistryKey` 后，登录成功就用登录下发的，
+登录前自动回落到注册表密钥，两者都没拿到再用内嵌密钥。
+代码路径完全一致，切换只是改配置里的开关。
+
+**接入 Server 密钥**（业务侧，登录成功且早于加载加密资源时调用）：
+
+```csharp
+AddressablesCrypto.ServerKeySource.SetKey(loginResponse.cryptoKey);
+```
+
+**接入 Registry 密钥**是自动的：打包工具把密钥写进 `games.json` 的 `cryptoKey` 字段，
+`GameBootstrap` 拿到清单后会调用 `CryptoSettings.ApplyRegistryKey(...)`。
+
+**按版本轮换**（`RotateKeyByVersion`）：实际密钥 = `Hash(密钥 + 注册表 version)`。
+这样某次抓到了密钥也只影响那一个版本。构建期与运行期都用同一个 version 派生，必然一致。
+
+> 注意：`Registry` 密钥仍在启动时被下载到客户端，抓包可见，属于中等强度。
+> 真要藏，用 `Server` 那一档。
+
+## 文件格式
+
+两种布局，靠魔数区分，运行期自动识别：
+
+| 格式 | 魔数 | 头长 | 内容 |
+|---|---|---|---|
+| 自描述（默认） | `ACR1` | 32 字节 | 魔数 + 算法 + salt + 长度 + 垃圾填充 |
+| 紧凑（`StripHeader`） | `ACR2` | 5 字节 | 魔数 + 算法，其余全靠约定 |
+
+开启 `StripHeader` 后，文件里**没有任何可利用的元数据**——攻击者拿到密文，
+连「原文多长、用什么算法」都要自己试。代价是运行期不能再用长度做完整性校验，
+换算法要全量重打。日常用默认的自描述格式即可。
 
 ## 混淆
 
@@ -67,6 +121,10 @@ public static class GameMain
 方法体照常混淆，不影响保护强度。同理，任何靠 `Type.GetType` / 反射查找的名字都要标。
 
 `Obfuz.Runtime` 不参与混淆（它由 AOT 侧提供，混淆它会让所有引用方都要登记）。
+
+**重复混淆会自动跳过。** 混淆是原地覆盖源 DLL 的，而 HybridCLR 的编译输出目录
+可能被重建。不做判重的话每打包一次就在已混淆的产物上再叠一层，类型名越滚越乱。
+混淆器把产物哈希记在 `Library/Obfuz/hotupdate-obfuscated.md5`，内容没变就跳过。
 构建期钩子依赖 `ProjectSettings/Obfuz.asset` 存在，缺失会在 AOT 裁剪阶段空引用，
 `HotUpdateObfuscator.Prepare()` 会在流程最前面把它补齐并落盘。
 

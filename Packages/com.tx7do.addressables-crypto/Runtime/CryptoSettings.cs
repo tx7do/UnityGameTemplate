@@ -35,6 +35,21 @@ namespace AddressablesCrypto
         [Tooltip("算法。留空 = 内置 AES-CTR。异或仅用于兼容旧产物。")]
         public string Algorithm = "";
 
+        // ── 密钥来源（可组合）────────────────────────────────────
+
+        [Tooltip("启用随注册表（games.json）下发的密钥。比硬编码强，改服务器即可换钥。")]
+        public bool UseRegistryKey;
+
+        [Tooltip("启用登录接口下发的密钥（业务侧调 ServerKeySource.SetKey 注入）。最强的一档。")]
+        public bool UseServerKey;
+
+        [Tooltip("按版本轮换密钥：实际密钥 = Hash(密钥 + 注册表 version)。一次泄露不毁全部。")]
+        public bool RotateKeyByVersion;
+
+        [Tooltip("去掉自描述头：文件里只剩 5 字节魔数，不写 salt/长度/算法细节。" +
+                 "攻击者拿不到元数据，但运行期无法做长度校验，换算法要全量重打。")]
+        public bool StripHeader;
+
         // ── 运行期缓存 ────────────────────────────────────────────
 
         private static CryptoSettings _cached;
@@ -42,6 +57,8 @@ namespace AddressablesCrypto
         private static byte[] _keyBytes;
 
         private static ICryptoProvider _provider;
+
+        private static KeyChain _keyChain;
 
         /// <summary>当前生效的配置；Resources 里也没有则返回 null。</summary>
         public static CryptoSettings Instance
@@ -61,7 +78,54 @@ namespace AddressablesCrypto
         public static bool IsActive =>
             Instance != null && Instance.EnableEncryption && Instance.GetKeyBytes() != null;
 
-        public byte[] GetKeyBytes()
+        /// <summary>密钥来源链。外部可在启动早期注入 Server 密钥。</summary>
+        public static KeyChain KeyChain
+        {
+            get
+            {
+                if (_keyChain == null)
+                {
+                    _keyChain = BuildKeyChain(Instance);
+                }
+
+                return _keyChain;
+            }
+        }
+
+        /// <summary>
+        /// 按配置搭出密钥来源链。
+        ///
+        /// 顺序固定为 Server → Registry → Embedded：越强的来源越靠前，
+        /// 弱的自动兜底。三个都关掉时链为空，等价于「无密钥」。
+        /// </summary>
+        private static KeyChain BuildKeyChain(CryptoSettings settings)
+        {
+            var chain = new KeyChain();
+            if (settings == null)
+            {
+                return chain;
+            }
+
+            if (settings.UseServerKey)
+            {
+                chain.Add(new ServerKeySource());
+            }
+
+            if (settings.UseRegistryKey)
+            {
+                chain.Add(new RegistryKeySource());
+            }
+
+            // Embedded 始终垫底：Key 为空时它自然不就绪，不会干扰上层
+            var embedded = new EmbeddedKeySource();
+            embedded.SetKey(settings.GetEmbeddedKeyBytes());
+            chain.Add(embedded);
+
+            return chain;
+        }
+
+        /// <summary>仅读 CryptoSettings.Key 本身（不含链上其它来源）。</summary>
+        public byte[] GetEmbeddedKeyBytes()
         {
             if (_keyBytes != null)
             {
@@ -75,6 +139,14 @@ namespace AddressablesCrypto
 
             _keyBytes = System.Text.Encoding.UTF8.GetBytes(Key);
             return _keyBytes;
+        }
+
+        /// <summary>
+        /// 取当前生效的密钥：走来源链，Server 就绪则用 Server，否则回落。
+        /// </summary>
+        public byte[] GetKeyBytes()
+        {
+            return KeyChain.GetKeyBytes();
         }
 
         public ICryptoProvider GetProvider()
@@ -97,11 +169,34 @@ namespace AddressablesCrypto
             return _provider;
         }
 
+        /// <summary>
+        /// 注册表下发密钥后调用（由 GameUpdateManager 在拿到 games.json 时触发）。
+        /// </summary>
+        public static void ApplyRegistryKey(string registryKey, string version)
+        {
+            var settings = Instance;
+            if (settings == null || string.IsNullOrEmpty(registryKey))
+            {
+                return;
+            }
+
+            var chain = KeyChain;
+            for (var i = 0; i < chain.Count; i++)
+            {
+                if (chain.SourceAt(i) is RegistryKeySource registry)
+                {
+                    registry.Configure(registryKey, version, settings.RotateKeyByVersion);
+                    return;
+                }
+            }
+        }
+
         private void OnEnable()
         {
             _cached = this;
             _keyBytes = null;
             _provider = null;
+            _keyChain = null;
         }
     }
 }

@@ -24,6 +24,14 @@ namespace Main.Games
         /// <summary>全局最低 App 版本门禁（取自 HotUpdateConfig.minAppVersion）。空表示不启用。</summary>
         public string minAppVersion;
 
+        /// <summary>
+        /// 资源加密密钥（CryptoSettings 开启 UseRegistryKey 时由打包工具写入）。
+        ///
+        /// 密钥随清单下发，比硬编码进包强：改服务器即可换钥，不必重新发版。
+        /// 空表示不启用「注册表密钥」这一档。
+        /// </summary>
+        public string cryptoKey;
+
         /// <summary>全部子游戏。1 条 = 单游戏形态，N 条 = 矩阵形态。</summary>
         public List<GameInfo> games = new();
 

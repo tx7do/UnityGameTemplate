@@ -60,6 +60,33 @@ namespace EditorTools
         /// <summary>注册表文件名（服务器根目录与 StreamingAssets 各一份）</summary>
         private const string RegistryFileName = "games.json";
 
+        /// <summary>最近一次打包生成的版本号。密钥按版本轮换时，加密与运行期都要用它。</summary>
+        private static string _lastBuildVersion;
+
+        /// <summary>
+        /// 计算写进注册表的密钥。
+        ///
+        /// 关闭 UseRegistryKey 时返回空（不写字段，运行期走 Embedded）。
+        /// 开启时：开启轮换则写 Hash(Key + version) 的派生结果，否则直接写 Key。
+        /// 这里写进去的就是运行期拿到的，所以两边必然一致。
+        /// </summary>
+        private static string ResolveRegistryCryptoKey(string version)
+        {
+            var settings = CryptoSettings.Instance;
+            if (settings == null || !settings.UseRegistryKey || string.IsNullOrEmpty(settings.Key))
+            {
+                return null;
+            }
+
+            var key = settings.RotateKeyByVersion
+                ? KeyDerivation.HashHex(settings.Key + "|" + version)
+                : settings.Key;
+
+            // 加密侧必须用同一个密钥
+            CryptoFileEncryptor.CurrentRegistryKey = key;
+            return key;
+        }
+
         /// <summary>热更程序集源码根目录（assets 路径）。放进这里的 asmdef 自动成为热更程序集。</summary>
         private const string HotSourceRoot = HotSourceRootPath;
 
@@ -505,10 +532,13 @@ namespace EditorTools
         private static GameRegistry BuildRegistry(GameDefinitionFile file)
         {
             var version = DateTime.Now.ToString("yyyyMMddHHmmss");
+            _lastBuildVersion = version;
+
             var registry = new GameRegistry
             {
                 version = version,
                 minAppVersion = HotUpdateConfig.Load().MinAppVersion,
+                cryptoKey = ResolveRegistryCryptoKey(version),
                 games = new List<GameInfo>()
             };
 

@@ -62,11 +62,12 @@ namespace AddressablesCrypto
                 return file;
             }
 
-            provider.Transform(file, CryptoFileFormat.HeaderSize, plainLength,
-                CryptoFileFormat.HeaderSize, CryptoFileFormat.MixKey(key, salt));
+            var headerSize = CryptoFileFormat.HeaderSizeOf(file);
+            provider.Transform(file, headerSize, plainLength,
+                headerSize, CryptoFileFormat.MixKey(key, salt));
 
             var body = new byte[plainLength];
-            Buffer.BlockCopy(file, CryptoFileFormat.HeaderSize, body, 0, plainLength);
+            Buffer.BlockCopy(file, headerSize, body, 0, plainLength);
             return body;
         }
     }

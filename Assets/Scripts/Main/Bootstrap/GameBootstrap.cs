@@ -146,6 +146,14 @@ namespace Main.Bootstrap
             Log($"注册表就绪: {registry.games.Count} 个游戏 (version={registry.version ?? "内置"})");
             _ui.SetVersions(Application.version, registry.version);
 
+            // 注册表里的加密密钥（若配置启用了 UseRegistryKey）。
+            // 必须早于任何加密资源的加载，所以放在这里而不是进入游戏时。
+            if (!string.IsNullOrEmpty(registry.cryptoKey))
+            {
+                AddressablesCrypto.CryptoSettings.ApplyRegistryKey(registry.cryptoKey, registry.version);
+                Log("已应用注册表下发的加密密钥");
+            }
+
             // ③ 全局最低 App 版本门禁
             if (VersionUtils.IsBelow(Application.version, registry.minAppVersion))
             {

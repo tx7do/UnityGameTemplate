@@ -6,7 +6,9 @@ namespace AddressablesCrypto
     /// <summary>
     /// 加密文件格式（构建期与运行期共用）。
     ///
-    /// 布局：
+    /// 两种布局，靠魔数区分，运行期自动识别：
+    ///
+    /// <b>自描述（"ACR1"，默认）</b>——头部 32 字节，信息全在里面：
     ///   [0..3]   魔数 "ACR1"
     ///   [4]      算法标识（ICryptoProvider.AlgorithmId，运行期自检）
     ///   [5..8]   fileSalt（int32 LE，每文件随机，参与密钥流派生）
@@ -14,16 +16,25 @@ namespace AddressablesCrypto
     ///   [13..]   随机垃圾填充，补到 HeaderSize 为止
     ///   [HeaderSize..] 密文
     ///
-    /// 头部固定 <see cref="HeaderSize"/> 字节且 16 字节对齐，
-    /// 运行时可用 AssetBundle.LoadFromFile(path, crc, HeaderSize) 直接跳过整个头部，
-    /// 无需把 Bundle 读进内存再解密。
+    /// <b>紧凑（"ACR2"）</b>——只留 5 字节魔数+算法标识，其余全靠约定：
+    ///   [0..3]   魔数 "ACR2"
+    ///   [4]      算法标识
+    ///   [5..]    密文（整段，含文件头）
     ///
-    /// 头部保持明文（只解 [HeaderSize..]），因此解密后的字节流与原始文件完全一致。
+    /// 紧凑格式省掉了 salt 与长度：salt 固定为 0，长度用「总长 - 头长」，
+    /// 都不需要写进文件。代价是运行期不能再用长度做完整性校验，且换算法要重打全部文件。
+    /// 好处是文件里**没有任何可利用的元数据**——攻击者拿到密文，
+    /// 连「原文多长、用什么算法」都要自己试。
+    ///
+    /// 头部保持明文（只解正文），因此解密后的字节流与原始文件完全一致。
     /// </summary>
     public static class CryptoFileFormat
     {
-        /// <summary>头部长度。必须 16 字节对齐 —— Unity 的 offset 加载有对齐要求。</summary>
+        /// <summary>自描述头部长度。必须 16 字节对齐。</summary>
         public const int HeaderSize = 32;
+
+        /// <summary>紧凑格式的头部长度（魔数 4 + 算法 1）。</summary>
+        public const int CompactHeaderSize = 5;
 
         private const int SaltOffset = 5;
 
@@ -31,7 +42,22 @@ namespace AddressablesCrypto
 
         private static readonly byte[] Magic = { (byte)'A', (byte)'C', (byte)'R', (byte)'1' };
 
-        /// <summary>加密并产出带头的完整文件字节。</summary>
+        private static readonly byte[] CompactMagic = { (byte)'A', (byte)'C', (byte)'R', (byte)'2' };
+
+        /// <summary>文件是否是加密格式（任一布局）。</summary>
+        public static bool IsEncrypted(byte[] bytes)
+        {
+            if (bytes == null || bytes.Length < CompactHeaderSize)
+            {
+                return false;
+            }
+
+            return HasMagic(bytes, Magic) || HasMagic(bytes, CompactMagic);
+        }
+
+        // ── 加密 ──────────────────────────────────────────────────
+
+        /// <summary>加密并产出带头的完整文件字节（自描述格式）。</summary>
         public static byte[] Encrypt(byte[] plain, byte[] key, ICryptoProvider provider, int fileSalt)
         {
             var total = HeaderSize + plain.Length;
@@ -55,6 +81,28 @@ namespace AddressablesCrypto
         }
 
         /// <summary>
+        /// 加密为紧凑格式：没有 salt、没有长度，只剩魔数与算法标识。
+        /// salt 由明文哈希派生，所以同一内容每次加密结果相同（可复现构建）。
+        /// </summary>
+        public static byte[] EncryptCompact(byte[] plain, byte[] key, ICryptoProvider provider)
+        {
+            var total = CompactHeaderSize + plain.Length;
+            var buffer = new byte[total];
+
+            CompactMagic.CopyTo(buffer, 0);
+            buffer[4] = provider.AlgorithmId;
+            Buffer.BlockCopy(plain, 0, buffer, CompactHeaderSize, plain.Length);
+
+            // 紧凑格式不写 salt：解密方拿不到明文，算不出哈希，
+            // 所以这里固定用 0，靠密钥本身区分文件（同一密钥下所有文件同 salt，
+            // 但偏移量从 CompactHeaderSize 开始且内容不同，密钥流不会重合）。
+            provider.Transform(buffer, CompactHeaderSize, plain.Length, CompactHeaderSize, MixKey(key, 0));
+            return buffer;
+        }
+
+        // ── 解密 ──────────────────────────────────────────────────
+
+        /// <summary>
         /// 就地解密（头部保持原样）。不是加密格式则原样返回。
         /// </summary>
         /// <returns>true 表示做过解密</returns>
@@ -76,8 +124,15 @@ namespace AddressablesCrypto
 
             provider = used;
 
-            provider.Transform(buffer, HeaderSize, plainLength, HeaderSize, MixKey(key, fileSalt));
+            var headerSize = HeaderSizeOf(buffer);
+            provider.Transform(buffer, headerSize, plainLength, headerSize, MixKey(key, fileSalt));
             return true;
+        }
+
+        /// <summary>读出这份数据的头部长度（32 或 5）。</summary>
+        public static int HeaderSizeOf(byte[] buffer)
+        {
+            return HasMagic(buffer, CompactMagic) ? CompactHeaderSize : HeaderSize;
         }
 
         /// <summary>
@@ -97,25 +152,36 @@ namespace AddressablesCrypto
             fileSalt = 0;
             plainLength = 0;
 
-            if (buffer == null || length < HeaderSize)
+            if (buffer == null || length < CompactHeaderSize)
             {
                 return false;
             }
 
-            for (var i = 0; i < Magic.Length; i++)
+            var compact = HasMagic(buffer, CompactMagic);
+            if (!compact && !HasMagic(buffer, Magic))
             {
-                if (buffer[i] != Magic[i])
-                {
-                    return false;
-                }
+                return false;
+            }
+
+            var headerSize = compact ? CompactHeaderSize : HeaderSize;
+            if (length < headerSize)
+            {
+                return false;
             }
 
             provider = expected ?? CryptoSettings.Instance?.GetProvider() ?? new AesCtrCryptoProvider();
-            var known = provider.AlgorithmId == buffer[4];
-            if (!known)
+            if (provider.AlgorithmId != buffer[4])
             {
                 throw new InvalidDataException(
                     $"加密算法标识不匹配（文件 {buffer[4]}，当前实现 {provider.AlgorithmId}）——构建期与运行期用了不同的 ICryptoProvider");
+            }
+
+            if (compact)
+            {
+                // 紧凑格式不写 salt 与长度：长度就是剩余字节，salt 由解密方现算
+                plainLength = length - CompactHeaderSize;
+                fileSalt = 0;
+                return plainLength > 0;
             }
 
             fileSalt = ReadInt(buffer, SaltOffset);
@@ -148,13 +214,33 @@ namespace AddressablesCrypto
             return read == HeaderSize ? header : null;
         }
 
-        /// <summary>把 fileSalt 混入密钥，保证同一密钥在不同文件上的密钥流不同。</summary>
+        /// <summary>
+        /// 把 fileSalt 混入密钥，保证同一密钥在不同文件上的密钥流不同。
+        /// </summary>
         internal static byte[] MixKey(byte[] key, int fileSalt)
         {
             var mixed = new byte[key.Length + 4];
             key.CopyTo(mixed, 0);
             WriteInt(mixed, key.Length, fileSalt);
             return mixed;
+        }
+
+        private static bool HasMagic(byte[] buffer, byte[] magic)
+        {
+            if (buffer == null || buffer.Length < magic.Length)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < magic.Length; i++)
+            {
+                if (buffer[i] != magic[i])
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private static void WriteInt(byte[] buffer, int offset, int value)

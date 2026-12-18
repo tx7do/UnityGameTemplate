@@ -30,8 +30,17 @@ namespace AddressablesCrypto.Editor
                 return false;
             }
 
-            var salt = new System.Random(path.GetHashCode() ^ Environment.TickCount).Next();
-            File.WriteAllBytes(path, CryptoFileFormat.Encrypt(bytes, key, provider, salt));
+            // StripHeader 开启时用紧凑格式（不写 salt / 长度），否则用自描述格式
+            if (CryptoSettings.Instance != null && CryptoSettings.Instance.StripHeader)
+            {
+                File.WriteAllBytes(path, CryptoFileFormat.EncryptCompact(bytes, key, provider));
+            }
+            else
+            {
+                var salt = new System.Random(path.GetHashCode() ^ Environment.TickCount).Next();
+                File.WriteAllBytes(path, CryptoFileFormat.Encrypt(bytes, key, provider, salt));
+            }
+
             return true;
         }
 
@@ -51,14 +60,13 @@ namespace AddressablesCrypto.Editor
 
             // 解密后只写回正文（去掉头部），得到原始文件
             File.WriteAllBytes(path, CryptoRuntime.DecryptToBody(bytes, key,
-                CryptoSettings.Instance?.GetProvider() ?? new XorCryptoProvider()));
+                CryptoSettings.Instance?.GetProvider() ?? new AesCtrCryptoProvider()));
             return true;
         }
 
         private static bool IsEncrypted(byte[] bytes)
         {
-            return bytes != null && bytes.Length >= CryptoFileFormat.HeaderSize &&
-                   bytes[0] == 'A' && bytes[1] == 'C' && bytes[2] == 'R' && bytes[3] == '1';
+            return CryptoFileFormat.IsEncrypted(bytes);
         }
 
         // ── 批量 ──────────────────────────────────────────────────
@@ -86,8 +94,27 @@ namespace AddressablesCrypto.Editor
             return count;
         }
 
+        /// <summary>
+        /// 本次打包写进 games.json 的密钥。设置后所有构建期加密都用它，
+        /// 保证与运行期从注册表拿到的完全一致（密钥轮换时尤其关键）。
+        /// </summary>
+        public static string CurrentRegistryKey { get; set; }
+
         /// <summary>构建期统一的配置校验；未通过返回 false 并给出原因。</summary>
         public static bool TryGetBuildContext(out byte[] key, out ICryptoProvider provider, out string reason)
+        {
+            return TryGetBuildContext(CurrentRegistryKey, out key, out provider, out reason);
+        }
+
+        /// <summary>
+        /// 构建期统一的配置校验。
+        ///
+        /// <paramref name="registryKey"/> 是写进 games.json 的密钥（可能按版本轮换派生过）。
+        /// 传了就优先用它——必须与运行期从注册表拿到的完全一致，否则解不开。
+        /// 不传（或为 null）则用 CryptoSettings.Key。
+        /// </summary>
+        public static bool TryGetBuildContext(string registryKey, out byte[] key,
+            out ICryptoProvider provider, out string reason)
         {
             key = null;
             provider = null;
@@ -106,7 +133,15 @@ namespace AddressablesCrypto.Editor
                 return false;
             }
 
-            key = settings.GetKeyBytes();
+            if (!string.IsNullOrEmpty(registryKey))
+            {
+                key = System.Text.Encoding.UTF8.GetBytes(registryKey);
+            }
+            else
+            {
+                key = settings.GetKeyBytes();
+            }
+
             if (key == null || key.Length == 0)
             {
                 reason = "CryptoSettings.Key 为空";
