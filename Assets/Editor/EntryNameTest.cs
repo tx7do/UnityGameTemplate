@@ -25,11 +25,11 @@ namespace EditorTools
                 else
                 {
                     var (typeName, methodName) =
-                        ObfuzMappingReader.ResolveEntry("HotUpdate.Game.GameMain", "Run");
+                        ObfuzMappingReader.ResolveEntry("HotUpdate.Home.GameMain", "Run");
 
                     Debug.Log($"[EntryName] 1. 入口解析: GameMain → {typeName}, Run → {methodName}");
 
-                    if (typeName == "HotUpdate.Game.GameMain")
+                    if (typeName == "HotUpdate.Home.GameMain")
                     {
                         Debug.LogError("[EntryName] 入口类名没被改名（混淆没生效？）");
                         failures++;
@@ -58,7 +58,7 @@ namespace EditorTools
 
                     Debug.Log($"[EntryName] 2. 清单入口: {entry.entryClass}::{entry.entryMethod}");
 
-                    if (entry.entryClass == "HotUpdate.Game.GameMain")
+                    if (entry.entryClass == "HotUpdate.Home.GameMain")
                     {
                         Debug.LogError("[EntryName] 清单里还是真名，保护没生效");
                         failures++;

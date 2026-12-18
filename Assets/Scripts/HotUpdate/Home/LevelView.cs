@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-namespace HotUpdate.Game
+namespace HotUpdate.Home
 {
     /// <summary>
     /// 示例玩法的 UI（可删）：纯代码构建，跨关卡常驻。

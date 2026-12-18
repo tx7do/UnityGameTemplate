@@ -15,12 +15,12 @@ namespace EditorTests
         private const string SampleMapping = @"<?xml version=""1.0"" encoding=""utf-8""?>
 <mapping>
   <assembly name=""HotUpdate"">
-    <type fullName=""HotUpdate.Game.GameMain"" newFullName=""$A.$F"" status=""Renamed"">
-      <method signature=""void HotUpdate.Game.GameMain::@Run()"" newName=""$j"" />
-      <method signature=""void HotUpdate.Game.GameMain::@Exit()"" newName=""$J"" />
-      <method signature=""int HotUpdate.Game.GameMain::Helper(int)"" newName=""$h"" />
+    <type fullName=""HotUpdate.Home.GameMain"" newFullName=""$A.$F"" status=""Renamed"">
+      <method signature=""void HotUpdate.Home.GameMain::@Run()"" newName=""$j"" />
+      <method signature=""void HotUpdate.Home.GameMain::@Exit()"" newName=""$J"" />
+      <method signature=""int HotUpdate.Home.GameMain::Helper(int)"" newName=""$h"" />
     </type>
-    <type fullName=""HotUpdate.Game.Other"" newFullName=""$B"" status=""Renamed"" />
+    <type fullName=""HotUpdate.Home.Other"" newFullName=""$B"" status=""Renamed"" />
   </assembly>
 </mapping>";
 
@@ -45,15 +45,15 @@ namespace EditorTests
         [Test]
         public void ResolveTypeName_Renamed_ReturnsObfuscated()
         {
-            Assert.AreEqual("$A.$F", ObfuzMappingReader.ResolveTypeName("HotUpdate.Game.GameMain", _mappingPath));
-            Assert.AreEqual("$B", ObfuzMappingReader.ResolveTypeName("HotUpdate.Game.Other", _mappingPath));
+            Assert.AreEqual("$A.$F", ObfuzMappingReader.ResolveTypeName("HotUpdate.Home.GameMain", _mappingPath));
+            Assert.AreEqual("$B", ObfuzMappingReader.ResolveTypeName("HotUpdate.Home.Other", _mappingPath));
         }
 
         [Test]
         public void ResolveTypeName_NotInMapping_ReturnsOriginal()
         {
-            Assert.AreEqual("HotUpdate.Game.NotRenamed",
-                ObfuzMappingReader.ResolveTypeName("HotUpdate.Game.NotRenamed", _mappingPath));
+            Assert.AreEqual("HotUpdate.Home.NotRenamed",
+                ObfuzMappingReader.ResolveTypeName("HotUpdate.Home.NotRenamed", _mappingPath));
         }
 
         [Test]
@@ -65,21 +65,21 @@ namespace EditorTests
         [Test]
         public void ResolveMethodName_StripsAtPrefixAndMatchesByDeclaringType()
         {
-            Assert.AreEqual("$j", ObfuzMappingReader.ResolveMethodName("HotUpdate.Game.GameMain", "Run", _mappingPath));
-            Assert.AreEqual("$J", ObfuzMappingReader.ResolveMethodName("HotUpdate.Game.GameMain", "Exit", _mappingPath));
-            Assert.AreEqual("$h", ObfuzMappingReader.ResolveMethodName("HotUpdate.Game.GameMain", "Helper", _mappingPath));
+            Assert.AreEqual("$j", ObfuzMappingReader.ResolveMethodName("HotUpdate.Home.GameMain", "Run", _mappingPath));
+            Assert.AreEqual("$J", ObfuzMappingReader.ResolveMethodName("HotUpdate.Home.GameMain", "Exit", _mappingPath));
+            Assert.AreEqual("$h", ObfuzMappingReader.ResolveMethodName("HotUpdate.Home.GameMain", "Helper", _mappingPath));
         }
 
         [Test]
         public void ResolveMethodName_UnknownMethod_ReturnsOriginal()
         {
-            Assert.AreEqual("Unknown", ObfuzMappingReader.ResolveMethodName("HotUpdate.Game.GameMain", "Unknown", _mappingPath));
+            Assert.AreEqual("Unknown", ObfuzMappingReader.ResolveMethodName("HotUpdate.Home.GameMain", "Unknown", _mappingPath));
         }
 
         [Test]
         public void ResolveEntry_ReturnsBothNames()
         {
-            var (type, method) = ObfuzMappingReader.ResolveEntry("HotUpdate.Game.GameMain", "Run", _mappingPath);
+            var (type, method) = ObfuzMappingReader.ResolveEntry("HotUpdate.Home.GameMain", "Run", _mappingPath);
 
             Assert.AreEqual("$A.$F", type);
             Assert.AreEqual("$j", method);
@@ -99,13 +99,13 @@ namespace EditorTests
         {
             var missing = Path.Combine(Path.GetTempPath(), $"no_such_mapping_{Path.GetRandomFileName()}.xml");
 
-            Assert.AreEqual("HotUpdate.Game.GameMain",
-                ObfuzMappingReader.ResolveTypeName("HotUpdate.Game.GameMain", missing));
+            Assert.AreEqual("HotUpdate.Home.GameMain",
+                ObfuzMappingReader.ResolveTypeName("HotUpdate.Home.GameMain", missing));
             Assert.AreEqual("Run",
-                ObfuzMappingReader.ResolveMethodName("HotUpdate.Game.GameMain", "Run", missing));
+                ObfuzMappingReader.ResolveMethodName("HotUpdate.Home.GameMain", "Run", missing));
 
-            var (type, method) = ObfuzMappingReader.ResolveEntry("HotUpdate.Game.GameMain", "Run", missing);
-            Assert.AreEqual("HotUpdate.Game.GameMain", type);
+            var (type, method) = ObfuzMappingReader.ResolveEntry("HotUpdate.Home.GameMain", "Run", missing);
+            Assert.AreEqual("HotUpdate.Home.GameMain", type);
             Assert.AreEqual("Run", method);
         }
 
@@ -118,9 +118,9 @@ namespace EditorTests
                 Assert.Ignore($"未找到 {ObfuzMappingReader.DefaultMappingPath}（构建产物，未打包时跳过）");
             }
 
-            var (type, method) = ObfuzMappingReader.ResolveEntry("HotUpdate.Game.GameMain", "Run");
+            var (type, method) = ObfuzMappingReader.ResolveEntry("HotUpdate.Home.GameMain", "Run");
 
-            Assert.AreNotEqual("HotUpdate.Game.GameMain", type, "开启混淆时入口类应被改名");
+            Assert.AreNotEqual("HotUpdate.Home.GameMain", type, "开启混淆时入口类应被改名");
             Assert.AreNotEqual("Run", method, "开启混淆时入口方法应被改名");
             Assert.IsNotEmpty(type);
             Assert.IsNotEmpty(method);

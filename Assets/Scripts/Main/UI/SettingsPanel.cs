@@ -15,7 +15,7 @@ namespace Main.UI
     /// 由 GameBootstrap 在启动早期用 <see cref="Ensure"/> 挂在常驻容器下。
     ///
     /// 开关值通过回调交给上层（GameBootstrap 的 OnSettingsChanged；热更侧加载后
-    /// 由 GameBootstrap.SyncSettingsToHotUpdate 调 HotUpdate.Game.GameSettings.Apply 同步）；热更侧未加载时回调为空，
+    /// 由 GameBootstrap.SyncSettingsToHotUpdate 调 HotUpdate.Home.GameSettings.Apply 同步）；热更侧未加载时回调为空，
     /// 面板仍可开关（值先留在面板里，加载后再同步一次）。
     /// 读取路径与热更侧 GameSettings 一致：persistentDataPath/save/player_settings.json。
     /// </summary>

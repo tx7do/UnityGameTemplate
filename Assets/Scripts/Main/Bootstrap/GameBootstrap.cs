@@ -87,7 +87,7 @@ namespace Main.Bootstrap
 
             // 启动期设置面板（音乐/音效/震动）：挂到常驻容器下，右上角「设置」按钮打开。
             // 此时热更代码还没加载，开关值先由面板自己保存；等热更 DLL 加载完（进入游戏）后，
-            // 用 HotUpdate.Game.GameSettings.Apply 把值同步过去（见 EnterGameRoutine）。
+            // 用 HotUpdate.Home.GameSettings.Apply 把值同步过去（见 EnterGameRoutine）。
             _settings = SettingsPanel.Ensure(transform, OnSettingsChanged);
             _ui.ShowSettingsButton(() => _settings.Show());
 
@@ -121,7 +121,7 @@ namespace Main.Bootstrap
                 return;
             }
 
-            var type = System.Type.GetType("HotUpdate.Game.GameSettings, HotUpdate");
+            var type = System.Type.GetType("HotUpdate.Home.GameSettings, HotUpdate");
             var apply = type?.GetMethod("Apply",
                 System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
             if (apply == null)
@@ -334,7 +334,7 @@ namespace Main.Bootstrap
                 yield break;
             }
 
-            // 热更代码已加载：把启动期设置面板的开关值同步给 HotUpdate.Game.GameSettings
+            // 热更代码已加载：把启动期设置面板的开关值同步给 HotUpdate.Home.GameSettings
             SyncSettingsToHotUpdate();
 
             // 3) 按该游戏的 label 预下载资源；失败不阻塞（场景加载会按需拉取）

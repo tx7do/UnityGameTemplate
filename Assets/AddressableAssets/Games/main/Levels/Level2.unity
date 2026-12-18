@@ -147,7 +147,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 773337aefea3d6d4ea74004a9852fc16, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: HotUpdate::HotUpdate.Game.LevelMarker
+  m_EditorClassIdentifier: HotUpdate::HotUpdate.Home.LevelMarker
   levelName: "\u7B2C\u4E8C\u5173"
   accent: {r: 1, g: 0.6, b: 0.2, a: 1}
 --- !u!4 &232219557

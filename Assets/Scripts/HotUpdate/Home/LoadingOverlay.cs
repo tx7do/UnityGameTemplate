@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace HotUpdate.Game
+namespace HotUpdate.Home
 {
     /// <summary>
     /// 关卡切换时的全屏遮罩（不依赖场景/预制体，运行时用代码构建）。

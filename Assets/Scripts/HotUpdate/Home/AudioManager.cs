@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace HotUpdate.Game
+namespace HotUpdate.Home
 {
     /// <summary>
     /// 音效/BGM 播放（挂在 DontDestroyOnLoad 的对象上，跨场景不断）。

@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
 
-namespace HotUpdate.Game
+namespace HotUpdate.Home
 {
     /// <summary>
     /// 入口场景里的启动探针：实例化热更预制体，验证「代码热更 + 资源热更」闭环。

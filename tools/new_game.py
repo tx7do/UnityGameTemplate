@@ -67,7 +67,7 @@ ASMDEF_TEMPLATE = """{{
 }}
 """
 
-ENTRY_TEMPLATE = """using HotUpdate.Game;
+ENTRY_TEMPLATE = """using HotUpdate.Home;
 using UnityEngine;
 
 namespace Hot.Game.{pascal}

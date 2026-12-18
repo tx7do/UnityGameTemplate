@@ -11,7 +11,7 @@ namespace EditorTools
     /// 用途：入口类/入口方法在混淆后改了名，容器要按**混淆名**反射调用，
     /// 而 games.json 是构建期生成的 —— 所以在构建期把混淆名查出来写进清单。
     ///
-    /// 这样清单里不再出现 "HotUpdate.Game.GameMain" 这样的真名，
+    /// 这样清单里不再出现 "HotUpdate.Home.GameMain" 这样的真名，
     /// 攻击者从 games.json 看不到入口叫什么。
     ///
     /// 注意：映射表是 Obfuz 的**输入**（保证改名稳定），不能删。
@@ -115,7 +115,7 @@ namespace EditorTools
                         continue;
                     }
 
-                    // signature 形如 "void HotUpdate.Game.GameMain::Run()"
+                    // signature 形如 "void HotUpdate.Home.GameMain::Run()"
                     // 从里面抠出「类名::方法名」
                     var sig = method.GetAttribute("signature");
                     var newName = method.GetAttribute("newName");
@@ -137,7 +137,7 @@ namespace EditorTools
 
         /// <summary>
         /// 从 method 的 signature 里抠出「类名::方法名」。
-        /// signature 形如 "void HotUpdate.Game.GameMain::Run()"。
+        /// signature 形如 "void HotUpdate.Home.GameMain::Run()"。
         /// </summary>
         private static string ExtractKey(string signature, string declaringType)
         {

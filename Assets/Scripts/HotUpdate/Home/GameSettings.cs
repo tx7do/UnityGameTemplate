@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace HotUpdate.Game
+namespace HotUpdate.Home
 {
     /// <summary>
     /// 玩家设置（音乐/音效/震动开关），持久化到 SaveSystem，跨场景一致。

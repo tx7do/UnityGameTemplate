@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace HotUpdate.Game
+namespace HotUpdate.Home
 {
     /// <summary>
     /// 极简补间（Tween）工具：数值/位置/缩放/透明度等常用动画，无需引入 DOTween。

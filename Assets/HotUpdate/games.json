@@ -8,7 +8,7 @@
                 "HotUpdate.dll"
             ],
             "entryAssembly": "HotUpdate",
-            "entryClass": "HotUpdate.Game.GameMain",
+            "entryClass": "HotUpdate.Home.GameMain",
             "entryMethod": "Run",
             "exitMethod": "Exit",
             "scene": "games/main/Scenes/Main",

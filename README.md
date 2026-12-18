@@ -24,23 +24,23 @@ python tools/new_game.py mygame "我的游戏"   # 或 Unity 菜单 Game/新建�
 
 | 能力 | 位置 |
 |------|------|
-| 游戏入口/退出/场景就绪回调 | `Assets/Scripts/HotUpdate/Game/GameMain.cs` |
-| 关卡切换、重开 | `Assets/Scripts/HotUpdate/Game/GameFlow.cs` |
-| 存档（原子写、JSON） | `Assets/Scripts/HotUpdate/Game/SaveSystem.cs` |
-| BGM/音效（带缓存、跨场景常驻） | `Assets/Scripts/HotUpdate/Game/AudioManager.cs` |
-| 暂停（含切后台） | `Assets/Scripts/HotUpdate/Game/GamePause.cs` |
-| 事件总线（类型安全，解耦模块） | `Assets/Scripts/HotUpdate/Game/EventBus.cs` |
-| GameObject 对象池 | `Assets/Scripts/HotUpdate/Game/ObjectPool.cs` |
-| 极简补间（数值/移动/缩放/透明度） | `Assets/Scripts/HotUpdate/Game/Tween.cs` |
-| 关卡切换加载遮罩 | `Assets/Scripts/HotUpdate/Game/LoadingOverlay.cs`（GameFlow 自动调用） |
+| 游戏入口/退出/场景就绪回调 | `Assets/Scripts/HotUpdate/Home/GameMain.cs` |
+| 关卡切换、重开 | `Assets/Scripts/HotUpdate/Home/GameFlow.cs` |
+| 存档（原子写、JSON） | `Assets/Scripts/HotUpdate/Home/SaveSystem.cs` |
+| BGM/音效（带缓存、跨场景常驻） | `Assets/Scripts/HotUpdate/Home/AudioManager.cs` |
+| 暂停（含切后台） | `Assets/Scripts/HotUpdate/Home/GamePause.cs` |
+| 事件总线（类型安全，解耦模块） | `Assets/Scripts/HotUpdate/Home/EventBus.cs` |
+| GameObject 对象池 | `Assets/Scripts/HotUpdate/Home/ObjectPool.cs` |
+| 极简补间（数值/移动/缩放/透明度） | `Assets/Scripts/HotUpdate/Home/Tween.cs` |
+| 关卡切换加载遮罩 | `Assets/Scripts/HotUpdate/Home/LoadingOverlay.cs`（GameFlow 自动调用） |
 | 音量持久化 | `AudioManager.SetVolumes` → SaveSystem |
 | 文本渲染（TMP，内置中文字体 NotoSansSC 子集，3.6MB） | `Assets/TextMesh Pro/`，UI 用 `TextMeshProUGUI` |
 | 公共层（所有游戏共用的代码） | `Assets/Scripts/HotUpdate/Games/Shared/` |
-| 场景内容探针（验证热更闭环，可删） | `Assets/Scripts/HotUpdate/Game/SceneProbe.cs`、`SmokeProbe.cs` |
-| 玩家设置（音乐/音效/震动开关，落盘 + 事件） | `Assets/Scripts/HotUpdate/Game/GameSettings.cs` |
+| 场景内容探针（验证热更闭环，可删） | `Assets/Scripts/HotUpdate/Home/SceneProbe.cs`、`SmokeProbe.cs` |
+| 玩家设置（音乐/音效/震动开关，落盘 + 事件） | `Assets/Scripts/HotUpdate/Home/GameSettings.cs` |
 | 多语言（文案表 + 切换 + 事件，界面文案已接入） | `Assets/Scripts/Common/Localization/Localization.cs` |
-| 多档存档（0..99 槽位，切换/枚举/清空） | `Assets/Scripts/HotUpdate/Game/SaveSystem.cs` |
-| 最小可玩示例（加分/存档/切关卡，可删） | `Assets/Scripts/HotUpdate/Game/SampleGame.cs`、`LevelView.cs`、`LevelMarker.cs` |
+| 多档存档（0..99 槽位，切换/枚举/清空） | `Assets/Scripts/HotUpdate/Home/SaveSystem.cs` |
+| 最小可玩示例（加分/存档/切关卡，可删） | `Assets/Scripts/HotUpdate/Home/SampleGame.cs`、`LevelView.cs`、`LevelMarker.cs` |
 | 新建游戏脚手架 | `tools/new_game.py`、菜单 `Game/新建游戏…` |
 | 一键 CI | `tools/ci.sh`（EditMode 单测 → 热更打包 → 起本地服务器 → PlayMode 冒烟） |
 | 资源/源码加密（默认关闭） | `Packages/com.tx7do.addressables-crypto/`，见 [docs/CRYPTO.md](docs/CRYPTO.md) |
@@ -50,7 +50,7 @@ python tools/new_game.py mygame "我的游戏"   # 或 Unity 菜单 Game/新建�
 | 出包 / 存档目录 / 日志目录 | 菜单 `Game/…` |
 
 容器、热更、版本门禁、离线兜底、失败重试这些底层机制已经写好并测过，
-你要做的只是往 `Game/` 和各个游戏目录里写玩法。
+你要做的只是往 `Home/` 和各个游戏目录里写玩法。
 
 ## 目录约定
 
@@ -58,7 +58,7 @@ python tools/new_game.py mygame "我的游戏"   # 或 Unity 菜单 Game/新建�
 Assets/
 ├── Scripts/
 │   ├── HotUpdate/              ← 你的游戏代码（全部可热更）
-│   │   ├── Game/               ← 全局游戏逻辑（入口、流程、存档、音频）
+│   │   ├── Home/               ← 大厅游戏逻辑（入口、流程、存档、音频）
 │   │   └── Games/
 │   │       ├── Shared/         ← 所有游戏共用的代码
 │   │       └── <GameName>/     ← 单个游戏，独立程序集

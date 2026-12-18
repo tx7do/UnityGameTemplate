@@ -151,7 +151,7 @@ HotUpdate / Addressables / 0. Setup Addressables Settings
             "name": "我的游戏",
             "dlls": ["Hot.Game.Shared.dll", "HotUpdate.dll"],
             "entryAssembly": "HotUpdate",
-            "entryClass": "HotUpdate.Game.GameMain",
+            "entryClass": "HotUpdate.Home.GameMain",
             "entryMethod": "Run",
             "scene": "games/main/Scenes/Main",
             "label": "games/main"
@@ -165,7 +165,7 @@ HotUpdate / Addressables / 0. Setup Addressables Settings
   （`Assets/Scripts/HotUpdate/` 下的 asmdef 由打包工具自动登记，无需手改）
 - `scene` / `label`：必须与该游戏资源的 Addressable 地址/label 对应
 
-> **这里写的是真名**（`HotUpdate.Game.GameMain` / `Run`）—— 这份是开发者维护的**定义**。
+> **这里写的是真名**（`HotUpdate.Home.GameMain` / `Run`）—— 这份是开发者维护的**定义**。
 > 打包后 `ServerOutput/games.json` 里的入口名会变成**混淆名**（如 `$B.$b` / `$F`），
 > 因为开启了混淆时入口类名与方法名也参与改名。别手改打包产物里的入口名，
 > 下次打包会被覆盖回去。
@@ -376,7 +376,7 @@ Android 额外验证 StreamingAssets 读取路径（AOT 元数据 + 内置 DLL �
 │   │   │   ├── HybridCLR/HybridClrManager.cs
 │   │   │   └── HotUpdateLoader.cs           ← 按游戏加载程序集 + 入口调用
 │   │   ├── HotUpdate/
-│   │   │   ├── Game/                        ← 你的游戏逻辑（入口/流程/存档/音频/探针）
+│   │   │   ├── Home/                        ← 大厅游戏逻辑（入口/流程/存档/音频/探针）
 │   │   │   └── Games/Shared/                ← 公共热更层（各游戏共用）
 │   │   └── Common/Utilities/                ← CryptoUtils / VersionUtils
 │   ├── StreamingAssets/                     ← (打包生成)

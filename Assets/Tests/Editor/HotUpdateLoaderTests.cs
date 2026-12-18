@@ -75,7 +75,7 @@ namespace EditorTests
             {
                 id = "main",
                 entryAssembly = "HotUpdate",
-                entryClass = "HotUpdate.Game.GameMain",
+                entryClass = "HotUpdate.Home.GameMain",
                 entryMethod = "NoSuchMethod",
             };
 
@@ -91,7 +91,7 @@ namespace EditorTests
             {
                 id = "main",
                 entryAssembly = "HotUpdate",
-                entryClass = "HotUpdate.Game.GameMain",
+                entryClass = "HotUpdate.Home.GameMain",
                 exitMethod = "Exit",
             };
 

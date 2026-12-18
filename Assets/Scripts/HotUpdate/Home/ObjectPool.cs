@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace HotUpdate.Game
+namespace HotUpdate.Home
 {
     /// <summary>
     /// 通用 GameObject 对象池：避免频繁 Instantiate/Destroy（子弹、特效、飘字等）。

@@ -1,10 +1,10 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-namespace HotUpdate.Game
+namespace HotUpdate.Home
 {
     /// <summary>
-    /// 你的游戏入口（games.json 里 entryClass = "HotUpdate.Game.GameMain"、entryMethod = "Run"）。
+    /// 你的游戏入口（games.json 里 entryClass = "HotUpdate.Home.GameMain"、entryMethod = "Run"）。
     ///
     /// 容器在热更 DLL 加载完成、资源预下载完成后调用 Run()，紧接着加载入口场景。
     /// 此时热更程序集已全部就绪，可以直接写正式游戏逻辑。

@@ -7,7 +7,7 @@
 | 内容 | 放哪 | 为什么 |
 |------|------|--------|
 | 你的玩法 | `Assets/Scripts/HotUpdate/Games/<GameName>/` | 独立程序集，可热更 |
-| 全局逻辑（入口、存档、音频、UI 基类） | `Assets/Scripts/HotUpdate/Game/` | 所有游戏共用 |
+| 全局逻辑（入口、存档、音频、UI 基类） | `Assets/Scripts/HotUpdate/Home/` | 所有游戏共用 |
 | 多个游戏共用的东西 | `Assets/Scripts/HotUpdate/Games/Shared/` | 只下载一次 |
 | 容器/热更机制 | `Assets/Scripts/Main/` | 基本不用动 |
 
@@ -38,14 +38,14 @@ Assets/AddressableAssets/Games/<gameId>/
   要用生僻字就重新生成字体资产（`Tools/TMP/生成中文字体资产`，会优先用子集，找不到回退全量）。
 - 想换成其它字体：放进 `Fonts/` → 右键 `Create/TextMeshPro/Font Asset`，再拖到 TMP Settings。
 - 代码里建 UI 可参考 `Assets/Scripts/Main/UI/UiBuilder.cs`（`CreateText` 返回 `TextMeshProUGUI`）。
-- 运行时通用的全屏加载遮罩用 `HotUpdate.Game.LoadingOverlay`（代码构建、跨场景常驻），
+- 运行时通用的全屏加载遮罩用 `HotUpdate.Home.LoadingOverlay`（代码构建、跨场景常驻），
   不用自己再造一个；`GameFlow.LoadLevel` 已自动调用它。
 - 动态字体会在运行时按需生成字形，首帧会有少量开销；固定文案多的界面可在编辑器里把字体
   切成 Static 并预生成字符集，或保留 Dynamic 并在加载时预热。
 
 ## 全局事件约定
 
-跨模块的广播事件统一放 `Assets/Scripts/HotUpdate/Game/GameEvents.cs`，模块内部私有的可以直接定义在使用处。
+跨模块的广播事件统一放 `Assets/Scripts/HotUpdate/Home/GameEvents.cs`，模块内部私有的可以直接定义在使用处。
 
 - 事件类型用 `readonly struct`（或不可变 class），字段只读，发布方一次构造完整
 - 命名用「过去式/事实」：`LevelLoaded`、`GamePaused`、`ScoreChanged`——是「已经发生」而不是「请求做什么」
@@ -117,7 +117,7 @@ LoadingOverlay.Hide();
 
 ## 玩家设置（GameSettings）
 
-`Assets/Scripts/HotUpdate/Game/GameSettings.cs` 提供音效/音乐/震动三个开关，持久化到 `SaveSystem`
+`Assets/Scripts/HotUpdate/Home/GameSettings.cs` 提供音效/音乐/震动三个开关，持久化到 `SaveSystem`
 （key `player_settings`），跨场景一致，默认全开：
 
 ```csharp
@@ -173,7 +173,7 @@ Localization.LanguageChanged += lang => { /* 刷新界面文案 */ };
 
 ## 最小可玩示例（SampleGame，可删）
 
-`Assets/Scripts/HotUpdate/Game/SampleGame.cs` 演示框架能力怎么拼起来，不是玩法：
+`Assets/Scripts/HotUpdate/Home/SampleGame.cs` 演示框架能力怎么拼起来，不是玩法：
 
 - 点「加一分」→ `SampleGame.AddScore()` 改数据、`SaveSystem` 落盘、`EventBus.Publish(ScoreChanged)` 通知 UI
 - 点「下一关」→ `GameFlow.LoadLevel("games/main/Levels/Level1|Level2")`，自动带加载遮罩
@@ -212,7 +212,7 @@ Localization.LanguageChanged += lang => { /* 刷新界面文案 */ };
 ## 返回大厅 / 退出到主界面
 
 ```csharp
-HotUpdate.Game.GameMain.ReturnToHall();
+HotUpdate.Home.GameMain.ReturnToHall();
 ```
 
 单游戏形态下等价于重进本游戏，矩阵形态下回到游戏列表。

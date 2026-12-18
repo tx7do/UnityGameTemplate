@@ -1,11 +1,11 @@
 using UnityEngine;
 
-namespace HotUpdate.Game
+namespace HotUpdate.Home
 {
     /// <summary>
     /// 冒烟验证用组件：挂在 Addressable 预制体上，证明热更程序集的脚本能被远程资源正确还原。
     ///
-    /// 有自己的玩法后可以删掉（连同 HotUpdate.Game.SceneProbe）。
+    /// 有自己的玩法后可以删掉（连同 HotUpdate.Home.SceneProbe）。
     /// </summary>
     public class SmokeProbe : MonoBehaviour
     {

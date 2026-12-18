@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace HotUpdate.Game
+namespace HotUpdate.Home
 {
     /// <summary>
     /// 关卡场景里的标记组件：声明关卡名与主题色，由 LevelView 读取。

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace HotUpdate.Game
+namespace HotUpdate.Home
 {
     /// <summary>
     /// 暂停/继续（切后台自动暂停，回前台不会自动恢复，避免玩家回来就被打死）。

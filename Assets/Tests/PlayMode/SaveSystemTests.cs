@@ -1,5 +1,5 @@
 using System;
-using HotUpdate.Game;
+using HotUpdate.Home;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;

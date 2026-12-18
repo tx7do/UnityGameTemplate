@@ -154,7 +154,7 @@ CryptoKeyFetcher.SetKeyFromLogin(loginResponse.cryptoKey, accountId);
 
 ## 入口名保护
 
-`games.json` 是明文清单，里面写着入口类名 `HotUpdate.Game.GameMain` 和方法名 `Run`。
+`games.json` 是明文清单，里面写着入口类名 `HotUpdate.Home.GameMain` 和方法名 `Run`。
 攻击者看一眼清单就知道该往哪打——哪怕 DLL 混淆了，入口名是固定的靶子。
 
 做法：**入口名也参与混淆，清单里存混淆名**。

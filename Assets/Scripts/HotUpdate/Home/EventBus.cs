@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace HotUpdate.Game
+namespace HotUpdate.Home
 {
     /// <summary>
     /// 轻量类型安全事件总线：按事件类型订阅/发布，避免模块之间直接引用。

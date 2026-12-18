@@ -1,4 +1,4 @@
-using HotUpdate.Game;
+using HotUpdate.Home;
 using NUnit.Framework;
 
 namespace EditorTests

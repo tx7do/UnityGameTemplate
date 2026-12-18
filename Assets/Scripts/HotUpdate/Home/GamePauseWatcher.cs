@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace HotUpdate.Game
+namespace HotUpdate.Home
 {
     /// <summary>
     /// 切后台自动暂停的接线器（可删）：

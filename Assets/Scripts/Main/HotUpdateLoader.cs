@@ -203,7 +203,7 @@ namespace Main
             }
 
             // 按「清单里是混淆名 → 反查符号映射表」来找：映射表里 `$A.$F` 对应
-            // `HotUpdate.Game.GameMain`，Editor 加载的是未混淆程序集，只能按原名找。
+            // `HotUpdate.Home.GameMain`，Editor 加载的是未混淆程序集，只能按原名找。
             // 映射表只在构建期存在（gitignore），找不到就退到后缀匹配。
             var originalName = ResolveOriginalTypeName(game.entryClass);
             if (!string.IsNullOrEmpty(originalName) && originalName != game.entryClass)
@@ -239,7 +239,7 @@ namespace Main
 
         /// <summary>
         /// 反查 Obfuz 符号映射表：把混淆后的类型全名（如 `$A.$F`）还原成原全名
-        /// （如 `HotUpdate.Game.GameMain`）。映射表是构建期产物、不入库，找不到返回 null。
+        /// （如 `HotUpdate.Home.GameMain`）。映射表是构建期产物、不入库，找不到返回 null。
         /// </summary>
         private static string ResolveOriginalTypeName(string obfuscatedFullName)
         {
@@ -291,7 +291,7 @@ namespace Main
                 {
                     if (node is System.Xml.XmlElement el && el.GetAttribute("newName") == obfuscatedMethodName)
                     {
-                        var sig = el.GetAttribute("signature"); // "void HotUpdate.Game.GameMain::Run()"
+                        var sig = el.GetAttribute("signature"); // "void HotUpdate.Home.GameMain::Run()"
                         var idx = sig.IndexOf("::", StringComparison.Ordinal);
                         if (idx < 0)
                         {

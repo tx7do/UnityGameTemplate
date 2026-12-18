@@ -1,7 +1,7 @@
 using System.Collections;
 using System.Linq;
 using Common.Localization;
-using HotUpdate.Game;
+using HotUpdate.Home;
 using Main.UI;
 using NUnit.Framework;
 using UnityEngine;
