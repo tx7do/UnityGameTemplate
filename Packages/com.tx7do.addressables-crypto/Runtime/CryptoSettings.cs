@@ -83,7 +83,12 @@ namespace AddressablesCrypto
             }
         }
 
-        /// <summary>运行期是否需要解密（关闭、无密钥、无实现时为 false）。</summary>
+        /// <summary>
+        /// 运行期是否需要解密（关闭、无密钥、无实现时为 false）。
+        ///
+        /// 注意：每次调用都会走一遍密钥来源链（可能从 Server 取密钥、读注册表），
+        /// 不是零开销的。只在「真要做加解密」的入口调它，不要把它当普通 bool 字段。
+        /// </summary>
         public static bool IsActive =>
             Instance != null && Instance.EnableEncryption && Instance.GetKeyBytes() != null;
 
@@ -127,6 +132,10 @@ namespace AddressablesCrypto
                 chain.Add(registry);
             }
 
+            // 即使 UseRegistryKey 没开，也保留一个空的 RegistryKeySource？
+            // 不需要：链的顺序是 Server → Registry → Embedded，开了才有，
+            // 不开时 ApplyRegistryKey 自己会提前 return。
+
             // Embedded 始终垫底：Key 为空时它自然不就绪，不会干扰上层
             var embedded = new EmbeddedKeySource();
             embedded.SetKey(settings.GetEmbeddedKeyBytes());
@@ -161,6 +170,29 @@ namespace AddressablesCrypto
                 if (match.Success)
                 {
                     registry.Configure(match.Groups[1].Value);
+                    return;
+                }
+
+                // StreamingAssets 里没有 cryptoKey 时，退而看服务器输出目录。
+                //
+                // 两个目录的密钥可能不同：UseRegistryKey 关着时打包会把
+                // StreamingAssets 的 cryptoKey 写成空串，而服务器输出那份
+                // （若之前开着过）仍带着旧 key。Editor 下的菜单工具/测试
+                // 解的是服务器输出里的产物，所以这里要能拿到那份 key。
+                var serverJson = System.IO.Path.Combine(
+                    System.IO.Directory.GetCurrentDirectory(),
+                    "HybridCLRData", "ServerOutput", "games.json");
+                if (!System.IO.File.Exists(serverJson))
+                {
+                    return;
+                }
+
+                var serverText = System.IO.File.ReadAllText(serverJson);
+                var serverMatch = System.Text.RegularExpressions.Regex.Match(
+                    serverText, "\"cryptoKey\"\\s*:\\s*\"([^\"]*)\"");
+                if (serverMatch.Success)
+                {
+                    registry.Configure(serverMatch.Groups[1].Value);
                 }
             }
             catch
@@ -224,11 +256,23 @@ namespace AddressablesCrypto
         ///
         /// registryKey 已经是最终密钥（开启轮换时构建期已把它算好写进 games.json），
         /// 这里直接用，不再派生。
+        ///
+        /// 两个防篡改细节：
+        /// - 配置没开 UseRegistryKey 时直接忽略：别人改了 games.json 里的 cryptoKey
+        ///   也不该能左右解密。
+        /// - 开了 UseRegistryKey 但链里找不到 Registry 来源（配置资产在包里被换成了
+        ///   旧版本/不带 UseRegistryKey 的），打一条警告：否则会静默回落到内嵌密钥
+        ///   而解不开，现场只看得到「解密失败」这种没头没尾的错。
         /// </summary>
         public static void ApplyRegistryKey(string registryKey, string version = null)
         {
             var settings = Instance;
             if (settings == null || string.IsNullOrEmpty(registryKey))
+            {
+                return;
+            }
+
+            if (!settings.UseRegistryKey)
             {
                 return;
             }
@@ -242,6 +286,8 @@ namespace AddressablesCrypto
                     return;
                 }
             }
+
+            CryptoLog.Warn("[Crypto] 已下发注册表密钥，但链里没有 RegistryKeySource，密钥不会生效");
         }
 
         private void OnEnable()

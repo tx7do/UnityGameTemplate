@@ -11,7 +11,13 @@ namespace AddressablesCrypto.Editor
     /// </summary>
     public static class CryptoSmokeTest
     {
-        /// <summary>比较正文（跳过 9 字节明文头）。</summary>
+        /// <summary>
+        /// 比较两个缓冲区是否相等（全字节）。
+        ///
+        /// 以前是从 HeaderSize 起比（只比正文），但同一个函数也被拿来比
+        /// 「变换前后的字节」（第 5/6 步），长度小于 HeaderSize 时循环体一次不跑、
+        /// 直接返回 true —— 于是「未改变数据」的断言会假通过。
+        /// </summary>
         private static bool BodyEquals(byte[] a, byte[] b)
         {
             if (a.Length != b.Length)
@@ -19,7 +25,7 @@ namespace AddressablesCrypto.Editor
                 return false;
             }
 
-            for (var i = CryptoFileFormat.HeaderSize; i < a.Length; i++)
+            for (var i = 0; i < a.Length; i++)
             {
                 if (a[i] != b[i])
                 {

@@ -153,5 +153,86 @@ namespace AddressablesCrypto.Editor
             provider = settings.GetProvider();
             return true;
         }
+
+        /// <summary>
+        /// 取当前产物实际用的密钥（Editor 工具/测试用）。
+        ///
+        /// 与 <see cref="TryGetBuildContext"/> 的区别：这里按「产物实际是用什么密钥
+        /// 加的」去找，**与 UseRegistryKey 开关无关**——
+        /// 1. 产物目录旁的 games.json 里 cryptoKey 非空 → 那就是加密用的密钥；
+        /// 2. 否则退回配置链（Server → Registry → Embedded）；
+        /// 3. 再否则用 CurrentRegistryKey（本次打包写进去的，可能已被清）。
+        ///
+        /// 为什么不能直接走配置链：UseRegistryKey 关着时链里没有 RegistryKeySource，
+        /// 只能拿到 CryptoSettings.Key（内嵌密钥）；而产物可能是上一轮开着
+        /// UseRegistryKey 打的，用的是 games.json 里的 cryptoKey，拿内嵌密钥解
+        /// 出来不是 PE。
+        /// </summary>
+        public static bool TryGetArtifactKey(out byte[] key, out ICryptoProvider provider, out string reason)
+        {
+            key = null;
+            provider = null;
+            reason = null;
+
+            var settings = CryptoSettings.Instance;
+            if (settings == null)
+            {
+                reason = "未找到 CryptoSettings";
+                return false;
+            }
+
+            key = TryReadGamesJsonCryptoKey();
+
+            if (key == null || key.Length == 0)
+            {
+                key = settings.GetKeyBytes();
+            }
+
+            if (key == null || key.Length == 0)
+            {
+                key = string.IsNullOrEmpty(CurrentRegistryKey)
+                    ? null
+                    : System.Text.Encoding.UTF8.GetBytes(CurrentRegistryKey);
+            }
+
+            if (key == null || key.Length == 0)
+            {
+                reason = "没有可用的密钥（games.json / 配置链 / CurrentRegistryKey 都为空）";
+                return false;
+            }
+
+            provider = settings.GetProvider();
+            return true;
+        }
+
+        /// <summary>
+        /// 从产物旁的 games.json 里读 cryptoKey（Editor 下两个可能的位置都看）。
+        /// 读不到返回 null。
+        /// </summary>
+        private static byte[] TryReadGamesJsonCryptoKey()
+        {
+            var candidates = new[]
+            {
+                Path.Combine(Directory.GetCurrentDirectory(), "HybridCLRData", "ServerOutput", "games.json"),
+                Path.Combine(Application.streamingAssetsPath, "games.json"),
+            };
+
+            foreach (var path in candidates)
+            {
+                if (!File.Exists(path))
+                {
+                    continue;
+                }
+
+                var match = System.Text.RegularExpressions.Regex.Match(
+                    File.ReadAllText(path), "\"cryptoKey\"\\s*:\\s*\"([^\"]*)\"");
+                if (match.Success && !string.IsNullOrEmpty(match.Groups[1].Value))
+                {
+                    return System.Text.Encoding.UTF8.GetBytes(match.Groups[1].Value);
+                }
+            }
+
+            return null;
+        }
     }
 }

@@ -18,7 +18,7 @@ namespace AddressablesCrypto
 
         public void Transform(byte[] buffer, int offset, int count, long streamOffset, byte[] key)
         {
-            if (count <= 0 || key == null || key.Length == 0)
+            if (buffer == null || count <= 0 || key == null || key.Length == 0)
             {
                 return;
             }

@@ -114,7 +114,17 @@ namespace AddressablesCrypto
         /// <returns>副本，调用方用完应 Array.Clear</returns>
         private static byte[] DeriveKey(byte[] key)
         {
-            var cacheKey = Convert.ToBase64String(Sha256(key));
+            var digest = Sha256(key);
+            string cacheKey;
+            try
+            {
+                cacheKey = Convert.ToBase64String(digest);
+            }
+            finally
+            {
+                Array.Clear(digest, 0, digest.Length);
+            }
+
             if (DerivedCache.TryGetValue(cacheKey, out var cached))
             {
                 Touch(cacheKey);
@@ -125,14 +135,22 @@ namespace AddressablesCrypto
             DeriveTag.CopyTo(salt, 0);
             key.CopyTo(salt, DeriveTag.Length);
 
-            using var kdf = new Rfc2898DeriveBytes(key, salt, Pbkdf2Iterations, HashAlgorithmName.SHA256);
-            var derived = kdf.GetBytes(KeySize);
+            try
+            {
+                using var kdf = new Rfc2898DeriveBytes(key, salt, Pbkdf2Iterations, HashAlgorithmName.SHA256);
+                var derived = kdf.GetBytes(KeySize);
 
-            DerivedCache[cacheKey] = (byte[])derived.Clone();
-            CacheOrder.Add(cacheKey);
-            TrimCache();
+                DerivedCache[cacheKey] = (byte[])derived.Clone();
+                CacheOrder.Add(cacheKey);
+                TrimCache();
 
-            return derived;
+                return derived;
+            }
+            finally
+            {
+                // salt = 固定标签 + 明文密钥，用完擦掉（先前漏了：盐里就带着密钥）
+                Array.Clear(salt, 0, salt.Length);
+            }
         }
 
         /// <summary>标记最近使用（LRU 的“新”端）。</summary>
@@ -162,7 +180,11 @@ namespace AddressablesCrypto
         private static byte[] Sha256(byte[] input)
         {
             using var sha = System.Security.Cryptography.SHA256.Create();
-            return sha.ComputeHash(input);
+            var digest = sha.ComputeHash(input);
+
+            // 摘要本身留在堆上作为缓存键的 Base64 文本，不用擦。
+            // 但返回的数组是临时的，调用方用完应 Clear —— 在 DeriveKey 里用 finally 处理。
+            return digest;
         }
 
         /// <summary>计数器块：前 8 字节为块序号（大端），后 8 字节为固定 nonce 前缀。</summary>

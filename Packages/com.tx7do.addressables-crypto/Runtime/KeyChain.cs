@@ -38,7 +38,21 @@ namespace AddressablesCrypto
             return this;
         }
 
-        public bool IsReady => Active != null && Active.IsReady;
+        public bool IsReady
+        {
+            get
+            {
+                if (Active != null && Active.IsReady)
+                {
+                    return true;
+                }
+
+                // Active 可能还没走过（或上一次返回 null 但 Server 刚就绪），
+                // 真去走一遍；否则 IsReady 会一直 false，
+                // 依赖它的 CryptoSettings.IsActive 就恒为 false。
+                return GetKeyBytes() != null;
+            }
+        }
 
         public byte[] GetKeyBytes()
         {

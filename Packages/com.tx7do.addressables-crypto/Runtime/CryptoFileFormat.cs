@@ -52,12 +52,19 @@ namespace AddressablesCrypto
         /// <summary>文件是否是加密格式（任一布局）。</summary>
         public static bool IsEncrypted(byte[] bytes)
         {
-            if (bytes == null || bytes.Length < CompactHeaderSize)
+            if (bytes == null)
             {
                 return false;
             }
 
-            return HasMagic(bytes, Magic) || HasMagic(bytes, CompactMagic);
+            // 两种布局各自要求的最小长度不同：紧凑 9 字节、自描述 32 字节。
+            // 只判 9 字节会把「只有魔数 + 半截头」的截断文件误判为加密。
+            if (bytes.Length >= HeaderSize && HasMagic(bytes, Magic))
+            {
+                return true;
+            }
+
+            return bytes.Length >= CompactHeaderSize && HasMagic(bytes, CompactMagic);
         }
 
         // ── 加密 ──────────────────────────────────────────────────
@@ -178,7 +185,10 @@ namespace AddressablesCrypto
             return true;
         }
 
-        /// <summary>读出这份数据的头部长度（32 或 5）。</summary>
+        /// <summary>
+        /// 读出这份数据的头部长度（32 或 9）。
+        /// 非加密数据返回自描述头长（调用方都应先过 TryReadHeader）。
+        /// </summary>
         public static int HeaderSizeOf(byte[] buffer)
         {
             return HasMagic(buffer, CompactMagic) ? CompactHeaderSize : HeaderSize;
@@ -236,7 +246,9 @@ namespace AddressablesCrypto
             fileSalt = ReadInt(buffer, SaltOffset);
             plainLength = ReadInt(buffer, LengthOffset);
 
-            if (plainLength <= 0 || HeaderSize + plainLength > length)
+            // 长度 0 是合法的：空正文的自描述文件（32 字节头 + 0 字节正文）。
+            // 只有负数或超出缓冲才非法。
+            if (plainLength < 0 || HeaderSize + plainLength > length)
             {
                 throw new InvalidDataException($"加密文件头长度非法: {plainLength}（实际 {length}）");
             }

@@ -78,6 +78,16 @@ namespace Main
                     return false;
                 }
 
+                // 解密失败（密钥对不上）时字节不是 PE，Assembly.Load 会报
+                // “BadImageFormatException”，但消息看不出是密钥问题。
+                // 这里先检查 PE 签名，给出能直接定位的提示。
+                if (bytes.Length < 2 || bytes[0] != 0x4D || bytes[1] != 0x5A)
+                {
+                    log($"[HotUpdateLoader] 解密后不是 PE（密钥不对或文件损坏）: {entry.name}（{game.id}）");
+                    Array.Clear(bytes, 0, bytes.Length);
+                    return false;
+                }
+
                 try
                 {
                     // 加载前钉住数组：这样才知道这块内存的地址，好在加载后擦 PE 头。
@@ -203,8 +213,15 @@ namespace Main
 
             var methodName = string.IsNullOrEmpty(game.exitMethod) ? "Exit" : game.exitMethod;
 
+            // 与 InvokeEntry 一致：只在已加载的热更程序集里找。
+            // 早先这里扫的是 AppDomain.CurrentDomain.GetAssemblies()（包含全部
+            // 框架程序集），既慢又可能在无关程序集里撞到同名类型。
+#if UNITY_EDITOR
             var all = AppDomain.CurrentDomain.GetAssemblies();
             foreach (var assembly in all)
+#else
+            foreach (var assembly in LoadedOrder)
+#endif
             {
                 var type = assembly.GetType(game.entryClass);
                 if (type == null)

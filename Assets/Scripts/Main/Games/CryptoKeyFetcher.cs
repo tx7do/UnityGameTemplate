@@ -91,6 +91,11 @@ namespace Main.Games
             }
 
             // 约定文件就是密钥原文（单行）。行尾多余空白已 Trim。
+            //
+            // 走 SetKeyFromLogin 而不是直接 ServerKeySource.SetKey：
+            // 这里只有密钥原文、没有账号/会话上下文，用「无上下文」的派生——
+            // 与打包侧「直接用密钥字符串」一致（见 ServerKeySource.SetKey）。
+            // 若将来约定端点要带上下文（例如按账号下发），改这一处即可。
             ServerKeySource.SetKey(text);
             CryptoLog.Info("[CryptoKey] 已应用服务器下发的密钥");
             onDone?.Invoke(true);

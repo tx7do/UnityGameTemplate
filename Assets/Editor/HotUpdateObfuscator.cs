@@ -57,10 +57,14 @@ namespace EditorTools
 
         /// <summary>
         /// 混淆目录下所有热更 DLL。
+        ///
+        /// 返回值语义：
+        /// - false：未开启混淆 / 无法执行（配置关、目标 DLL 不存在、VM 未编译）
+        /// - true ：产物已是混淆过的（判重跳过，或本次确实混淆了）
         /// </summary>
         /// <param name="dllDir">编译产物目录</param>
         /// <param name="assemblyNames">需要混淆的程序集名（不含 .dll）</param>
-        /// <returns>是否执行了混淆</returns>
+        /// <returns>产物是否处于混淆态</returns>
         public static bool Obfuscate(string dllDir, IEnumerable<string> assemblyNames)
         {
             if (!Prepare())
@@ -130,8 +134,11 @@ namespace EditorTools
             var currentHash = HashFiles(dllDir, existing);
             if (File.Exists(stamp) && File.ReadAllText(stamp) == currentHash)
             {
+                // 判重跳过也返回 true：产物确实是混淆过的，
+                // 返回 false 会让调用方以为「没混淆」，进而做错事
+                // （比如把判重跳过当成失败、重跑一遍）。
                 Debug.Log("[Obfuscate] 产物已是混淆过的版本，跳过");
-                return false;
+                return true;
             }
 
             // 删掉旧 mapping 再混淆。

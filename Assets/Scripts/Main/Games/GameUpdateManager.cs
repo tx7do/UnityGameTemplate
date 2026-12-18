@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
 using System.Threading.Tasks;
@@ -21,6 +22,19 @@ namespace Main.Games
     {
         private static string _serverBaseUrl = HotUpdateConfig.DefaultServerBaseUrl;
         private static HttpClient _httpClient = CreateHttpClient(30);
+
+        /// <summary>
+        /// 已校验过的本地 DLL 清单（key = 文件路径 + 大小 + 修改时间）。
+        ///
+        /// 为什么要缓存：VerifyLocal 每次都要把整个 DLL 读进内存算 MD5。
+        /// 它被调用的地方不止加载前（大厅里每次刷新按钮状态也要知道本地是否完好），
+        /// 大 DLL 下就是几十毫秒的磁盘+CPU 抖动。
+        /// 用「路径+大小+修改时间」做键：文件一被换（替换/下载）键就变，缓存自然失效，
+        /// 不会因为缓存而放过被替换的文件。
+        /// </summary>
+        private static readonly Dictionary<string, bool> VerifyCache = new();
+
+        private static readonly object VerifyCacheLock = new();
 
         /// <summary>远程注册表 URL</summary>
         private static string RegistryUrl => $"{_serverBaseUrl}/games.json";
@@ -173,6 +187,9 @@ namespace Main.Games
         /// 在 Data/games/{id}/dlls/ 下的，随手替换一个就能换掉游戏逻辑，
         /// 所以加载前再复验一次：对不上就当作未就绪，让上层重新下载。
         ///
+        /// 本地没有时回落校验 StreamingAssets 内置 DLL（离线/首次安装会走它）——
+        /// 内置 DLL 也能被随手替换，不验的话这条路径等于没有校验。
+        ///
         /// 注意这挡不住有心人（他能连注册表一起改），挡的是「随手替换」和「下载损坏」。
         /// </summary>
         /// <returns>true 表示全部校验通过（或注册表未声明 MD5，无从校验）</returns>
@@ -193,16 +210,30 @@ namespace Main.Games
 
                 var fileName = Path.GetFileName(entry.name);
                 var localPath = LocalGameDllPath(game.id, fileName);
-                if (!File.Exists(localPath))
+                var path = File.Exists(localPath) ? localPath : BuiltinDllPath(fileName);
+
+                if (path == null || !File.Exists(path))
                 {
-                    // 文件不在本地：可能走 StreamingAssets 内置，交给上层决定
+                    // 两边都没有：可能尚未下载，交给上层决定
                     continue;
+                }
+
+                var cacheKey = VerifyCacheKey(path, entry.md5);
+                if (TryGetCachedVerify(cacheKey, out var cached))
+                {
+                    if (cached)
+                    {
+                        continue;
+                    }
+
+                    log($"[GameUpdateManager] 本地 DLL 校验失败（缓存）: {fileName}");
+                    return false;
                 }
 
                 string actual;
                 try
                 {
-                    actual = CryptoUtils.MD5Bytes(File.ReadAllBytes(localPath));
+                    actual = CryptoUtils.MD5Bytes(File.ReadAllBytes(path));
                 }
                 catch (Exception e)
                 {
@@ -210,7 +241,10 @@ namespace Main.Games
                     return false;
                 }
 
-                if (!string.Equals(actual, entry.md5, StringComparison.OrdinalIgnoreCase))
+                var pass = string.Equals(actual, entry.md5, StringComparison.OrdinalIgnoreCase);
+                RememberVerify(cacheKey, pass);
+
+                if (!pass)
                 {
                     log($"[GameUpdateManager] 本地 DLL 校验失败: {fileName}, 实际={actual}, 预期={entry.md5}");
                     return false;
@@ -218,6 +252,62 @@ namespace Main.Games
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// StreamingAssets 下热更 DLL 的路径；文件不存在时返回 null。
+        ///
+        /// Android 下 StreamingAssets 在 apk 内（jar://），File.Exists 不可用，
+        /// 此时返回 null 交给调用方——那一路的校验留给 ReadStreamingBytes 的解压结果，
+        /// 这里不做 Android 特有分支，避免把校验写成平台相关。
+        /// </summary>
+        private static string BuiltinDllPath(string fileName)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            return null;
+#else
+            var path = Path.Combine(Application.streamingAssetsPath, fileName);
+            return File.Exists(path) ? path : null;
+#endif
+        }
+
+        // ── 校验缓存 ──────────────────────────────────────────────
+
+        private static string VerifyCacheKey(string path, string expectedMd5)
+        {
+            var info = new FileInfo(path);
+            return $"{path}|{info.Length}|{info.LastWriteTimeUtc.Ticks}|{expectedMd5}";
+        }
+
+        private static bool TryGetCachedVerify(string cacheKey, out bool pass)
+        {
+            lock (VerifyCacheLock)
+            {
+                return VerifyCache.TryGetValue(cacheKey, out pass);
+            }
+        }
+
+        private static void RememberVerify(string cacheKey, bool pass)
+        {
+            lock (VerifyCacheLock)
+            {
+                // 简单上限，避免大厅反复刷新后无限增长
+                if (VerifyCache.Count > 256)
+                {
+                    VerifyCache.Clear();
+                }
+
+                VerifyCache[cacheKey] = pass;
+            }
+        }
+
+        /// <summary>清空校验缓存（测试用；正常流程不需要）。</summary>
+        public static void ClearVerifyCache()
+        {
+            lock (VerifyCacheLock)
+            {
+                VerifyCache.Clear();
+            }
         }
 
         /// <summary>

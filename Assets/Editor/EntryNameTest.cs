@@ -78,8 +78,25 @@ namespace EditorTools
                         File.ReadAllText(registryPath));
                     var entry = registry.games[0];
 
-                    var plain = AddressablesCrypto.CryptoRuntime.DecryptToBody(
-                        File.ReadAllBytes(dllPath));
+                    // 用「产物实际用的密钥」解：Editor 下 CryptoSettings.Key 与
+                    // games.json 里的 cryptoKey 可能不一致（切配置 / 只重打一半时），
+                    // 走默认链会拿错密钥 → 解出来不是 PE，Assembly.Load 抛
+                    // BadImageFormatException。
+                    byte[] plain = null;
+                    if (AddressablesCrypto.Editor.CryptoFileEncryptor.TryGetArtifactKey(
+                        out var artifactKey, out var artifactProvider, out _))
+                    {
+                        plain = AddressablesCrypto.CryptoRuntime.DecryptToBody(
+                            File.ReadAllBytes(dllPath), artifactKey, artifactProvider);
+                        AddressablesCrypto.CryptoRuntime.Clear(artifactKey);
+                    }
+
+                    if (plain == null)
+                    {
+                        plain = AddressablesCrypto.CryptoRuntime.DecryptToBody(
+                            File.ReadAllBytes(dllPath));
+                    }
+
                     var asm = System.Reflection.Assembly.Load(plain);
 
                     var type = asm.GetType(entry.entryClass);

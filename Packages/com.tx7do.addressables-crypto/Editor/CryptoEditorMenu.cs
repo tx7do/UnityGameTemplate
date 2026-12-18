@@ -166,6 +166,8 @@ namespace AddressablesCrypto.Editor
             }
 
             EnsureEncryptedBuilder(settings);
+            EditorUtility.SetDirty(settings);
+            AssetDatabase.SaveAssets();
         }
 
         /// <summary>加密后内容与 catalog 的 CRC 不符，必须关闭校验。</summary>
@@ -216,6 +218,11 @@ namespace AddressablesCrypto.Editor
             Debug.Log($"[Crypto] 已解密 {count} 个文件");
         }
 
+        /// <summary>
+        /// 只解密加密过的文件（否则会把 catalog / json / 明文资源也重写一遍）。
+        /// 遍历整个目录是为了把 ServerData 下的 bundle、unity3d、dll 都扫到，
+        /// 所以这里不按扩展名白名单，而是先判魔数再决定要不要动。
+        /// </summary>
         private static int DecryptDirectory(string dir, byte[] key)
         {
             if (!Directory.Exists(dir))

@@ -59,26 +59,38 @@ namespace EditorTools
                 Debug.Log($"[RegKeyE2E] 解密后 PE 头={(body != null && body.Length > 2 ? body[0].ToString("X") : "-")} " +
                           $"长度={body?.Length} => {(ok ? "OK" : "BAD")}");
 
-                // 先把配置改回去再退出：EditorApplication.Exit 之后 finally 可能来不及执行
-                settings.UseRegistryKey = oldUse;
-                settings.RotateKeyByVersion = oldRotate;
-                EditorUtility.SetDirty(settings);
-                AssetDatabase.SaveAssets();
-                CryptoEditorMenu.SyncToResources();
+                // 先把配置改回去再退出：EditorApplication.Exit 之后 finally 可能来不及执行。
+                //
+                // 注意：BuildHotUpdatePackage 内部调了 AssetDatabase.Refresh()，会重建域、
+                // 把之前加载的 CryptoSettings 资产实例销毁。继续用旧的 settings 引用调
+                // SetDirty 会抛 MissingReferenceException。所以这里重新 Load 一次。
+                RestoreSettings(oldUse, oldRotate);
 
                 Debug.Log(ok ? "[RegKeyE2E] PASS" : "[RegKeyE2E] FAIL");
                 EditorApplication.Exit(ok ? 0 : 1);
             }
             catch (System.Exception e)
             {
-                settings.UseRegistryKey = oldUse;
-                settings.RotateKeyByVersion = oldRotate;
-                EditorUtility.SetDirty(settings);
-                AssetDatabase.SaveAssets();
-                CryptoEditorMenu.SyncToResources();
+                RestoreSettings(oldUse, oldRotate);
                 Debug.LogError($"[RegKeyE2E] 异常: {e}");
                 EditorApplication.Exit(1);
             }
+        }
+
+        /// <summary>把配置改回原值并同步到 Resources。重新加载资产（域重建后旧引用已失效）。</summary>
+        private static void RestoreSettings(bool useRegistryKey, bool rotateKeyByVersion)
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<CryptoSettings>(CryptoSettings.DefaultAssetPath);
+            if (settings == null)
+            {
+                return;
+            }
+
+            settings.UseRegistryKey = useRegistryKey;
+            settings.RotateKeyByVersion = rotateKeyByVersion;
+            EditorUtility.SetDirty(settings);
+            AssetDatabase.SaveAssets();
+            CryptoEditorMenu.SyncToResources();
         }
     }
 }

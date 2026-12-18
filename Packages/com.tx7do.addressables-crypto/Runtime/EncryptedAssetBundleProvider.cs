@@ -64,12 +64,18 @@ namespace AddressablesCrypto
             }
 
             // 未加密的旧产物原样加载
-            if (!CryptoFileFormat.TryReadHeader(file, file.Length, out _, out _, out var plainLength))
+            if (!CryptoFileFormat.TryReadHeader(file, file.Length, out _, out _, out _))
             {
                 var raw = AssetBundle.LoadFromStreamAsync(new MemoryStream(file));
                 raw.completed += _ => Complete(handle, raw.assetBundle);
                 return;
             }
+
+            // 头部校验通过的可能是 ACR2 紧凑格式（没有长度字段）。
+            // 直接用 TryReadHeader 的 plainLength 会导致紧凑格式下按 0 字节加载，
+            // 所以这里重新取头长算正文长度。
+            var headerSize = CryptoFileFormat.HeaderSizeOf(file);
+            var plainLength = file.Length - headerSize;
 
             var body = CryptoRuntime.DecryptToBody(file);
             Array.Clear(file, 0, file.Length);

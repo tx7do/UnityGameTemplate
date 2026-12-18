@@ -9,11 +9,19 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: PLACEHOLDER, type: 3}
+  m_Script: {fileID: 11500000, guid: 7333a53dc6ce90345b8928842308961f, type: 3}
   m_Name: CryptoSettings
   m_EditorClassIdentifier: AddressablesCrypto.Runtime::AddressablesCrypto.CryptoSettings
   EnableEncryption: 0
   EncryptBundles: 1
   EncryptHotUpdateDlls: 1
+  ObfuscateHotUpdateDlls: 0
   Key: 
   Algorithm: 
+  UseRegistryKey: 0
+  UseServerKey: 0
+  RotateKeyByVersion: 0
+  StripHeader: 0
+  DetectDebugger: 0
+  AbortOnDebugger: 0
+  QuietLogs: 0

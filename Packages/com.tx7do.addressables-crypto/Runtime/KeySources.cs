@@ -20,6 +20,8 @@ namespace AddressablesCrypto
         /// <summary>由 CryptoSettings 在加载时注入（避免每次读 Key 字符串再编码）。</summary>
         public void SetKey(byte[] key)
         {
+            // 换密钥时先把旧密钥擦掉：否则旧密钥会留在堆上等 GC
+            CryptoRuntime.Clear(_key);
             _key = key != null && key.Length > 0 ? (byte[])key.Clone() : null;
         }
 
@@ -59,6 +61,7 @@ namespace AddressablesCrypto
         /// <param name="registryKey">games.json 里的 cryptoKey（已派生的最终密钥）</param>
         public void Configure(string registryKey)
         {
+            CryptoRuntime.Clear(_key);
             _key = string.IsNullOrEmpty(registryKey)
                 ? null
                 : Encoding.UTF8.GetBytes(registryKey);
@@ -72,6 +75,7 @@ namespace AddressablesCrypto
         {
             if (string.IsNullOrEmpty(masterKey))
             {
+                CryptoRuntime.Clear(_key);
                 _key = null;
                 return;
             }
@@ -111,18 +115,21 @@ namespace AddressablesCrypto
         /// <summary>业务侧登录成功后注入密钥（明文口令，内部会派生）。</summary>
         public static void SetKey(string key, string salt = null)
         {
+            CryptoRuntime.Clear(_key);
             _key = string.IsNullOrEmpty(key) ? null : KeyDerivation.FromString(key, salt);
         }
 
         /// <summary>注入已派生好的密钥字节。</summary>
         public static void SetKeyBytes(byte[] key)
         {
+            CryptoRuntime.Clear(_key);
             _key = key != null && key.Length > 0 ? (byte[])key.Clone() : null;
         }
 
         /// <summary>清除（退出登录 / 切账号时调用）。</summary>
         public static void Clear()
         {
+            CryptoRuntime.Clear(_key);
             _key = null;
         }
 
@@ -159,7 +166,9 @@ namespace AddressablesCrypto
                 return Encoding.UTF8.GetBytes(secret);
             }
 
-            // 有上下文时做一次哈希，避免直接把明文口令拼版本号暴露出去
+            // 有上下文时做一次哈希，避免直接把明文口令拼版本号暴露出去。
+            // 返回值就是密钥，所以调用方拿去用完后要擦；这里返回的是摘要字节，
+            // 由调用方负责。
             return Hash(secret + "|" + context);
         }
 
@@ -172,13 +181,22 @@ namespace AddressablesCrypto
             }
 
             var bytes = Hash(input);
-            var sb = new StringBuilder(bytes.Length * 2);
-            foreach (var b in bytes)
+            try
             {
-                sb.Append(b.ToString("x2"));
-            }
+                var sb = new StringBuilder(bytes.Length * 2);
+                foreach (var b in bytes)
+                {
+                    sb.Append(b.ToString("x2"));
+                }
 
-            return sb.ToString();
+                return sb.ToString();
+            }
+            finally
+            {
+                // 摘要本身不是密钥，但它是密钥的“够用替代品”（能直接当密钥输入），
+                // 用完擦掉不留垃圾
+                CryptoRuntime.Clear(bytes);
+            }
         }
 
         private static byte[] Hash(string input)

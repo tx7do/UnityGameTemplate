@@ -69,12 +69,17 @@ namespace EditorTools
         /// 关闭 UseRegistryKey 时返回空（不写字段，运行期走 Embedded）。
         /// 开启时：开启轮换则写 Hash(Key + version) 的派生结果，否则直接写 Key。
         /// 这里写进去的就是运行期拿到的，所以两边必然一致。
+        ///
+        /// 不启用注册表密钥时**主动清空** CurrentRegistryKey：它是个静态字段，
+        /// 上一次打包（可能开着 UseRegistryKey）的值会残留。残留会让「内嵌密钥」
+        /// 的配置实际用上一轮的注册表密钥加密 → 运行期解不开。
         /// </summary>
         private static string ResolveRegistryCryptoKey(string version)
         {
             var settings = CryptoSettings.Instance;
             if (settings == null || !settings.UseRegistryKey || string.IsNullOrEmpty(settings.Key))
             {
+                CryptoFileEncryptor.CurrentRegistryKey = null;
                 return null;
             }
 
@@ -214,6 +219,10 @@ namespace EditorTools
                 // 保证两份 games.json 的 cryptoKey 一致
                 _lastBuildVersion = null;
 
+                // 静态字段也重置：上一次打包（可能开着 UseRegistryKey）的残留密钥
+                // 会让这一次的「内嵌密钥」配置实际用上一轮的密钥加密 → 运行期解不开
+                CryptoFileEncryptor.CurrentRegistryKey = null;
+
                 // 1. 生成 HybridCLR 必要文件（link.xml、AOT 引用、方法桥接）
                 Debug.Log("[1/6] 执行 HybridCLR Generate/All");
                 GenerateHybridCLRAll();
@@ -283,10 +292,17 @@ namespace EditorTools
             var definitions = LoadGameDefinitions();
             ValidateDefinitions(definitions);
 
-            // 混淆必须在拷贝与 MD5 之前：它改变 DLL 内容
+            // 混淆必须在拷贝与 MD5 之前：它改变 DLL 内容。
+            // 子开关：ObfuscateHotUpdateDlls 关掉时跳过（总开关与它都在 Obfuscate 内部判，
+            // 这里只在关掉时省一次目录扫描）
             var targets = CollectRequiredDllNames(definitions)
                 .Select(n => Path.GetFileNameWithoutExtension(n));
-            HotUpdateObfuscator.Obfuscate(HotUpdateDllSourceDir, targets);
+            if (HotUpdateObfuscator.Obfuscate(HotUpdateDllSourceDir, targets))
+            {
+                // 混淆会改写 DLL 内容，必须让 Unity 重新扫描；
+                // 否则后续的拷贝与 MD5 可能读到旧缓存
+                AssetDatabase.Refresh();
+            }
         }
 
         /// <summary>

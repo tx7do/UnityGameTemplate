@@ -51,6 +51,7 @@ namespace AddressablesCrypto.Editor
             DisableBundleCrc(settings);
 
             var count = 0;
+            var seen = new System.Collections.Generic.HashSet<string>();
             foreach (var group in settings.groups)
             {
                 if (group == null)
@@ -70,6 +71,14 @@ namespace AddressablesCrypto.Editor
                     continue;
                 }
 
+                // 多个 Group 可能指向同一个 BuildPath，重复扫一次只是白费；
+                // 另外加密是幂等的（已加密的会跳过），所以重复也无害，
+                // 这里只做去重。
+                if (!seen.Add(buildPath))
+                {
+                    continue;
+                }
+
                 count += CryptoFileEncryptor.EncryptDirectory(buildPath, "*.bundle", key, provider);
                 count += CryptoFileEncryptor.EncryptDirectory(buildPath, "*.unity3d", key, provider);
             }
@@ -83,6 +92,7 @@ namespace AddressablesCrypto.Editor
         /// <summary>加密后内容与 catalog 的 CRC 不符，必须关闭校验。</summary>
         private static void DisableBundleCrc(AddressableAssetSettings settings)
         {
+            var changed = false;
             foreach (var group in settings.groups)
             {
                 var schema = group?.GetSchema<UnityEditor.AddressableAssets.Settings.GroupSchemas.BundledAssetGroupSchema>();
@@ -94,9 +104,14 @@ namespace AddressablesCrypto.Editor
                 schema.UseAssetBundleCrc = false;
                 schema.UseAssetBundleCrcForCachedBundles = false;
                 EditorUtility.SetDirty(schema);
+                changed = true;
             }
 
-            AssetDatabase.SaveAssets();
+            // 只有真改了才 SaveAssets：每次构建都存一次会白白触发一次资产写入
+            if (changed)
+            {
+                AssetDatabase.SaveAssets();
+            }
         }
     }
 }
