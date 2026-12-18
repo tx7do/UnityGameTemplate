@@ -30,6 +30,43 @@ import socketserver
 from http.server import SimpleHTTPRequestHandler
 
 
+# 服务端密钥（测试用）：服务器根目录没有 crypto.key 时，对 /crypto.key 返回这份固定密钥。
+# 让 `UseServerKey` 这一档（CryptoKeyFetcher / CryptoKeyFetcherTests）开箱就能跑通；
+# 真实项目直接把 crypto.key 放到 ServerOutput 根目录即可覆盖。
+DEFAULT_CRYPTO_KEY = b"dev-server-key"
+
+# 没有 crypto.key 时返回的固定密钥路径（见下）
+CRYPTO_KEY_FILE = "crypto.key"
+
+
+class KeyHandlerMixin:
+    """对 /crypto.key 做兜底：服务器上没放文件时返回内置测试密钥。"""
+
+    def _serve_default_key(self):
+        path = self.path.split("?", 1)[0]
+        if path != "/" + CRYPTO_KEY_FILE:
+            return False
+        if os.path.isfile(os.path.join(self.directory, CRYPTO_KEY_FILE)):
+            return False
+
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(DEFAULT_CRYPTO_KEY)))
+        self.end_headers()
+        self.wfile.write(DEFAULT_CRYPTO_KEY)
+        return True
+
+    def do_GET(self):
+        if self._serve_default_key():
+            return
+        super().do_GET()
+
+    def do_HEAD(self):
+        if self._serve_default_key():
+            return
+        super().do_HEAD()
+
+
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
 
@@ -49,7 +86,7 @@ def main():
     # chdir 会让目录句柄被占用，导致打包脚本无法删除重建 ServerOutput。
 
     # 添加 CORS 头，方便 UnityWebRequest / WebGL 跨域访问
-    class CORSHandler(SimpleHTTPRequestHandler):
+    class CORSHandler(KeyHandlerMixin, SimpleHTTPRequestHandler):
         def end_headers(self):
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
@@ -62,7 +99,11 @@ def main():
 
     handler = functools.partial(CORSHandler, directory=serve_dir)
 
-    with socketserver.TCPServer(("0.0.0.0", port), handler) as httpd:
+    # allow_reuse_address：避免上一次退出后端口仍处于 TIME_WAIT 时绑定失败
+    class ReusableTCPServer(socketserver.TCPServer):
+        allow_reuse_address = True
+
+    with ReusableTCPServer(("0.0.0.0", port), handler) as httpd:
         local_ip = get_local_ip()
         print("=" * 65)
         print("  HybridCLR 热更新本地服务器")

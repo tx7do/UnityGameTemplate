@@ -259,7 +259,9 @@ python tools/new_game.py <gameId> "显示名"
 ```
 
 或 Unity 菜单 `Game/新建游戏…`。它会生成程序集、入口类、入口场景占位，
-并把记录追加到 `games.json`、把 asmdef 登记为热更程序集。
+把记录追加到 `games.json`、把 asmdef 登记为热更程序集，并在
+`Assets/Editor/GameScenes.json` 里登记场景地址/label（`HotUpdate/Addressables/2` 按目录约定
+自动标记，登记表是同一份约定的显式记录，方便脚本与增量标记对照）。
 
 手工做的话对应五步：
 

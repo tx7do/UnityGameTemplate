@@ -52,6 +52,21 @@ namespace PlayModeTests
         }
 
         [UnityTest]
+        public IEnumerator FetchRoutine_DefaultKeyFile_SucceedsOnLocalServer()
+        {
+            // tools/serve_hotupdate.py 在服务器根目录没有 crypto.key 时会返回内置测试密钥
+            // （dev-server-key），让「服务端下发密钥」这一档开箱即可跑通
+            CryptoKeyFetcher.Clear();
+            bool? result = null;
+            yield return CryptoKeyFetcher.FetchRoutine(BaseUrl, CryptoKeyFetcher.DefaultKeyFile, ok => result = ok);
+
+            Assert.AreEqual(true, result, "本地服务器应能返回默认 crypto.key");
+            Assert.IsTrue(new ServerKeySource().IsReady, "拿到密钥后 ServerKeySource 应就绪");
+            CollectionAssert.AreEqual(System.Text.Encoding.UTF8.GetBytes("dev-server-key"),
+                new ServerKeySource().GetKeyBytes(), "无上下文时密钥就是服务器下发的原文");
+        }
+
+        [UnityTest]
         public IEnumerator FetchRoutine_NoCallback_DoesNotThrow()
         {
             LogAssert.ignoreFailingMessages = true;

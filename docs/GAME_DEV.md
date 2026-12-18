@@ -132,6 +132,19 @@ GameSettings.Changed += e => { /* e.music / e.sfx / e.vibration */ };
 `PlaySfx` 直接跳过。入口 `GameMain.Run()` 里调了一次 `GameSettings.Load()`；
 没有设置面板的项目可以整体删掉这个文件（`AudioManager` 对它的引用随之删掉即可）。
 
+### 启动期设置面板（主包侧）
+
+启动流程（Splash → 注册表 → 下载 → 加载热更 DLL）阶段热更代码还没加载，玩家也可能想先关声音。
+所以主包里有一份不依赖热更程序集的设置面板：
+
+- `Assets/Scripts/Main/UI/SettingsPanel.cs`：音乐 / 音效 / 震动 三个开关，`PatchUI` 右上角
+  「设置」按钮打开（`PatchUI.ShowSettingsButton(Action)`）。
+- `GameBootstrap` 启动早期 `SettingsPanel.Ensure(transform)` 挂到常驻容器，并把按钮回调接上。
+- 开关值立刻生效并写 `Data/player_settings.json`（与 `GameSettings` 同一个文件/字段）；
+  热更 DLL 加载完成后 `GameBootstrap` 调 `GameSettings.Apply(music, sfx, vibration)` 把值同步过去。
+- 不需要这个面板时：删掉 `SettingsPanel.cs`、`GameBootstrap` 里那两行、`PatchUI` 的
+  `ShowSettingsButton` 即可，框架其它部分不受影响。
+
 ## 最小可玩示例（SampleGame，可删）
 
 `Assets/Scripts/HotUpdate/Game/SampleGame.cs` 演示框架能力怎么拼起来，不是玩法：
@@ -232,7 +245,7 @@ var data = SaveSystem.Load<SaveData>("slot0");
 | 程序集 | 覆盖 |
 |--------|------|
 | `EditorTests` | 清单契约（`GameRegistryTests`）、版本门禁（`VersionUtilsTests`）、MD5/加密（`CryptoUtilsTests`）、事件总线（`EventBusTests`）、缓动曲线（`TweenTests`）、热更配置（`HotUpdateConfigTests`）、更新管理（`GameUpdateManagerTests`）、混淆映射（`ObfuzMappingReaderTests`）、加载器（`HotUpdateLoaderTests`）、平台判定（`PlatformUtilsTests`）、服务端密钥注入（`CryptoKeyFetcherTests`）、返回大厅契约（`GameBootstrapTests`）、屏幕日志（`ConsoleToScreenTests`） |
-| `PlayModeTests` | 端到端冒烟（`HotUpdateFlowSmokeTests`）、对象池（`ObjectPoolTests`）、最小示例（`SampleGameTests`）、存档（`SaveSystemTests`）、暂停（`GamePauseTests`）、补间运行时（`TweenRuntimeTests`）、加载遮罩（`LoadingOverlayTests`）、切关流程（`GameFlowTests`）、过渡遮罩（`ScreenFaderTests`）、热更界面（`PatchUITests`）、游戏大厅（`GameHallUITests`）、音频管理（`AudioManagerTests`）、服务端密钥拉取（`CryptoKeyFetcherTests`）、玩家设置（`GameSettingsTests`） |
+| `PlayModeTests` | 端到端冒烟（`HotUpdateFlowSmokeTests`）、对象池（`ObjectPoolTests`）、最小示例（`SampleGameTests`）、存档（`SaveSystemTests`）、暂停（`GamePauseTests`）、补间运行时（`TweenRuntimeTests`）、加载遮罩（`LoadingOverlayTests`）、切关流程（`GameFlowTests`）、过渡遮罩（`ScreenFaderTests`）、热更界面（`PatchUITests`）、游戏大厅（`GameHallUITests`）、音频管理（`AudioManagerTests`）、服务端密钥拉取（`CryptoKeyFetcherTests`）、玩家设置（`GameSettingsTests`）、启动期设置面板（`SettingsPanelTests`） |
 
 改了 `games.json` 结构、版本比较、事件总线或缓动逻辑后，跑一遍 `Window → General → Test Runner`。
 
@@ -243,7 +256,7 @@ var data = SaveSystem.Load<SaveData>("slot0");
 unity test . --mode EditMode -o Logs/test.xml
 # 只跑某个夹具
 unity test . --mode EditMode --filter "EventBusTests" -o Logs/test.xml
-# PlayMode（需要先打包并起 tools/serve_hotupdate.py，冒烟用例才跑得过；当前 99 项）
+# PlayMode（需要先打包并起 tools/serve_hotupdate.py，冒烟用例才跑得过；当前 110 项）
 unity test . --mode PlayMode -o Logs/test.xml
 ```
 

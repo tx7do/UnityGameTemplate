@@ -7,7 +7,10 @@
 之后在 Unity 里：
   1. 打开 Assets/AddressableAssets/Games/<gameId>/Scenes/Main.unity 搭场景
   2. 菜单 HotUpdate/1 + Addressables/2 打包
-完成。
+  3. 菜单 Tools/Addressables/把新场景加入默认组（登记场景为 Addressable）
+
+脚本同时会在 Assets/Editor/GameScenes.json 里登记新场景（见该文件注释），
+「把新场景加入默认组」菜单读它来批量登记，所以登记后无需手动拖 AssetGroup。
 """
 
 import json
@@ -15,6 +18,32 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# 场景登记表：GameScenesEditor 读它把场景登记为 Addressable（地址 + label）。
+# 新游戏由本脚本追加；已有场景（main）的地址/label 见仓库里这份文件。
+SCENES_REGISTRY = os.path.join("Assets", "Editor", "GameScenes.json")
+
+
+def register_scene(game_id: str, scene_address: str, label: str) -> None:
+    """把新场景登记到 GameScenes.json（幂等）。"""
+    path = os.path.join(ROOT, SCENES_REGISTRY)
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    else:
+        data = {"scenes": []}
+
+    scenes = data.setdefault("scenes", [])
+    if any(item.get("address") == scene_address for item in scenes):
+        print(f"  场景已登记（跳过）: {scene_address}")
+        return
+
+    scenes.append({"address": scene_address, "label": label})
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(data, f, ensure_ascii=False, indent=4)
+        f.write("\n")
+    print(f"  已登记场景: {scene_address} (label={label}) → {SCENES_REGISTRY}")
 
 ASMDEF_TEMPLATE = """{{
     "name": "Hot.Game.{pascal}",
@@ -320,6 +349,7 @@ def main() -> int:
         os.path.join(ROOT, "Assets", "AddressableAssets", "Games", game_id, "Scenes", "Main.unity"),
         SCENE_TEMPLATE,
     )
+    register_scene(game_id, f"games/{game_id}/Scenes/Main", f"games/{game_id}")
     os.makedirs(os.path.join(ROOT, "Assets", "AddressableAssets", "Games", game_id, "Prefabs"), exist_ok=True)
     os.makedirs(os.path.join(ROOT, "Assets", "AddressableAssets", "Games", game_id, "Audio"), exist_ok=True)
 
@@ -350,8 +380,9 @@ def main() -> int:
 
     print("\n下一步：")
     print(f"  1. 在 Unity 中打开 Assets/AddressableAssets/Games/{game_id}/Scenes/Main.unity 搭场景")
-    print("  2. 菜单 HotUpdate/1. Build HotUpdate Package")
-    print("  3. 菜单 HotUpdate/Addressables/2. Build Addressables")
+    print("  2. 菜单 Tools/Addressables/把新场景加入默认组（登记为 Addressable）")
+    print("  3. 菜单 HotUpdate/1. Build HotUpdate Package")
+    print("  4. 菜单 HotUpdate/Addressables/2. Build Addressables")
     return 0
 
 

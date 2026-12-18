@@ -105,6 +105,30 @@ namespace PlayModeTests
         }
 
         [Test]
+        public void SettingsButton_HiddenByDefault()
+        {
+            var button = FindButton("SettingsButton");
+
+            Assert.NotNull(button, "应创建右上角设置按钮");
+            Assert.IsFalse(button.gameObject.activeSelf, "没挂回调时设置按钮应隐藏");
+        }
+
+        [Test]
+        public void ShowSettingsButton_ShowsAndInvokesCallback()
+        {
+            var clicked = 0;
+            _ui.ShowSettingsButton(() => clicked++);
+            var button = FindButton("SettingsButton");
+
+            Assert.IsTrue(button.gameObject.activeSelf, "挂上回调后设置按钮应显示");
+            button.onClick.Invoke();
+            Assert.AreEqual(1, clicked, "点击设置按钮应回调一次");
+
+            _ui.ShowSettingsButton(null);
+            Assert.IsFalse(button.gameObject.activeSelf, "回调置空后设置按钮应隐藏");
+        }
+
+        [Test]
         public void ShowRetry_ShowsMessageAndButton_InvokesCallback()
         {
             var clicked = 0;

@@ -26,8 +26,10 @@ namespace Main.UI
         private TextMeshProUGUI _versionText;
         private Image _progressFill;
         private GameObject _retryButton;
+        private GameObject _settingsButton;
 
         private Action _onRetry;
+        private Action _onSettings;
         private float _targetProgress;
         private bool _indeterminate;
         private float _time;
@@ -75,6 +77,16 @@ namespace Main.UI
         public void SetStep(string step)
         {
             _statusText.text = step;
+        }
+
+        /// <summary>是否显示右上角的「设置」按钮（由容器在启动早期调用）。</summary>
+        public void ShowSettingsButton(Action onSettings)
+        {
+            _onSettings = onSettings;
+            if (_settingsButton != null)
+            {
+                _settingsButton.gameObject.SetActive(onSettings != null);
+            }
         }
 
         /// <summary>显示确定进度（0~1）。</summary>
@@ -162,6 +174,12 @@ namespace Main.UI
 
             _versionText = UiBuilder.CreateText(root.transform, "Version", 15, SubTextColor, TextAnchor.MiddleCenter);
             UiBuilder.SetBox(_versionText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(900f, 24f));
+
+            // 右上角「设置」入口：只负责触发回调，面板由 GameBootstrap 挂的 SettingsPanel 显示
+            var settings = UiBuilder.CreateButton(root.transform, "SettingsButton", "设 置", SubTextColor, () => _onSettings?.Invoke());
+            UiBuilder.SetBox(settings.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -24f), new Vector2(120f, 44f));
+            _settingsButton = settings.gameObject;
+            _settingsButton.SetActive(_onSettings != null);
         }
     }
 }

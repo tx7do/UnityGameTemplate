@@ -72,8 +72,11 @@ python tools/new_game.py mygame "我的游戏"
 - `Assets/Scripts/HotUpdate/Games/Mygame/` — 程序集 + 入口类
 - `Assets/AddressableAssets/Games/mygame/Scenes/Main.unity` — 入口场景占位
 - `Assets/HotUpdate/games.json` 追加一条记录（自动登记为热更程序集）
+- `Assets/Editor/GameScenes.json` 追加一条场景登记（地址 + label）
 
-打开那个场景摆点东西，在 `GameEntry.Run()` 里写初始化，然后打包。
+打开那个场景摆点东西，在 `GameEntry.Run()` 里写初始化，然后打包（`HotUpdate/1` + `HotUpdate/Addressables/2`）。
+场景的资源地址按目录约定自动生成（`games/mygame/Scenes/Main`，label `games/mygame`），
+`GameScenes.json` 只用于菜单 `HotUpdate/Addressables/3` 的手工/增量登记，内容与目录约定一致。
 
 ## 9. 出包验证
 

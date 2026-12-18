@@ -66,6 +66,16 @@ run_unity_test() {
 
 start_server() {
   echo "==> 起本地热更服务器 127.0.0.1:$PORT"
+  # 端口被上次残留的服务器占着时先清掉（Windows 下 bash 的 kill 杀不掉原生进程）
+  if command -v netstat >/dev/null 2>&1; then
+    local stale
+    stale=$(netstat -ano 2>/dev/null | grep -E "[:.]$PORT[[:space:]]+.*LISTENING" | awk '{print $NF}' | head -1)
+    if [[ -n "$stale" ]]; then
+      echo "    端口 $PORT 被 PID $stale 占用，先结束它"
+      taskkill //PID "$stale" //F >/dev/null 2>&1 || kill "$stale" 2>/dev/null || true
+      sleep 1
+    fi
+  fi
   python tools/serve_hotupdate.py "$PORT" >/tmp/hotupdate_server.log 2>&1 &
   SERVER_PID=$!
   # 等端口起来（最多 10s）

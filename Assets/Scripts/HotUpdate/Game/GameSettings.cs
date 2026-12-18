@@ -75,6 +75,24 @@ namespace HotUpdate.Game
             }
         }
 
+        /// <summary>
+        /// 用外部传入的开关值覆盖当前设置（主包启动期设置面板用）：
+        /// 不落盘、不广播——只有真的和当前值不同时才落盘并广播。
+        /// </summary>
+        public static void Apply(bool music, bool sfx, bool vibration)
+        {
+            var data = Data;
+            if (data.music == music && data.sfx == sfx && data.vibration == vibration)
+            {
+                return;
+            }
+
+            data.music = music;
+            data.sfx = sfx;
+            data.vibration = vibration;
+            Persist();
+        }
+
         /// <summary>从存档读取设置（幂等；未存档时返回默认值）。</summary>
         public static void Load()
         {

@@ -1,0 +1,16 @@
+{
+    "scenes": [
+        {
+            "address": "games/main/Scenes/Main",
+            "label": "games/main"
+        },
+        {
+            "address": "games/main/Levels/Level1",
+            "label": "games/main"
+        },
+        {
+            "address": "games/main/Levels/Level2",
+            "label": "games/main"
+        }
+    ]
+}

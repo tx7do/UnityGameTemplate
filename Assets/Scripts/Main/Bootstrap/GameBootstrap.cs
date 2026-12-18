@@ -54,6 +54,7 @@ namespace Main.Bootstrap
         private bool _returning;
         private System.Action _returnToHallHandler;
         private ScreenFader _fader;
+        private SettingsPanel _settings;
 
         private static void Log(string msg)
         {
@@ -79,6 +80,12 @@ namespace Main.Bootstrap
             _ui = PatchUI.Create(transform);
             _ui.SetVersions(Application.version, null);
 
+            // 启动期设置面板（音乐/音效/震动）：挂到常驻容器下，右上角「设置」按钮打开。
+            // 此时热更代码还没加载，开关值先由面板自己保存；等热更 DLL 加载完（进入游戏）后，
+            // 用 HotUpdate.Game.GameSettings.Apply 把值同步过去（见 EnterGameRoutine）。
+            _settings = SettingsPanel.Ensure(transform, OnSettingsChanged);
+            _ui.ShowSettingsButton(() => _settings.Show());
+
             // 启动画面首帧之后淡出，露出进度面板
             StartCoroutine(RevealAfterFirstFrame());
 
@@ -93,6 +100,31 @@ namespace Main.Bootstrap
             {
                 GameRuntime.ReturnToHallHandler = null;
             }
+        }
+
+        /// <summary>启动期设置面板改值：热更侧还没加载时先记着，加载后再同步（见 EnterGameRoutine）。</summary>
+        private void OnSettingsChanged(bool music, bool sfx, bool vibration)
+        {
+            Debug.Log($"[GameBootstrap] 设置变更: music={music}, sfx={sfx}, vibration={vibration}");
+        }
+
+        /// <summary>把启动期面板的开关值同步给热更侧的 GameSettings（热更 DLL 加载完成后调用）。</summary>
+        private void SyncSettingsToHotUpdate()
+        {
+            if (_settings == null)
+            {
+                return;
+            }
+
+            var type = System.Type.GetType("HotUpdate.Game.GameSettings, HotUpdate");
+            var apply = type?.GetMethod("Apply",
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+            if (apply == null)
+            {
+                return;
+            }
+
+            apply.Invoke(null, new object[] { _settings.Music, _settings.Sfx, _settings.Vibration });
         }
 
         /// <summary>等首帧渲染完成后再淡出启动遮罩，避免启动瞬间露出天空盒。</summary>
@@ -297,6 +329,9 @@ namespace Main.Bootstrap
                 FailRetryable($"{gameName} 热更代码加载失败，详见日志");
                 yield break;
             }
+
+            // 热更代码已加载：把启动期设置面板的开关值同步给 HotUpdate.Game.GameSettings
+            SyncSettingsToHotUpdate();
 
             // 3) 按该游戏的 label 预下载资源；失败不阻塞（场景加载会按需拉取）
             //    先解析 label 对应的全部资源位置再下载：label 常同时命中场景与预制体等不同类型，
