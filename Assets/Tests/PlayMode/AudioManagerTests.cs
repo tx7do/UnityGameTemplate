@@ -93,6 +93,23 @@ namespace PlayModeTests
             LogAssert.ignoreFailingMessages = false;
         }
 
+        [UnityTest]
+        public IEnumerator Destroy_ClearsStaticInstance_AndRecreatesOnDemand()
+        {
+            var mgr = AudioManager.Instance;
+            Assert.NotNull(mgr);
+
+            Object.Destroy(mgr.gameObject);
+            yield return null;
+
+            // 静态引用应已清空：再访问 Instance 会重新建一个
+            var again = AudioManager.Instance;
+            Assert.NotNull(again);
+            Assert.AreNotSame(mgr, again, "销毁后应重新创建实例");
+            Assert.AreEqual(1, Object.FindObjectsByType<AudioManager>(FindObjectsSortMode.None).Length,
+                "只应存在一个 AudioManager");
+        }
+
         [System.Serializable]
         private class VolumeData
         {

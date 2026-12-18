@@ -30,6 +30,8 @@ namespace Main.UI
         private GameObject _settingsButton;
         private string _appVersion = string.Empty;
         private string _hotVersion;
+        private string _stepKey;      // 当前步骤的文案 key（SetStepKey 设置的，切语言时重新取）
+        private object[] _stepArgs;
         private TextMeshProUGUI _titleText;
         private TextMeshProUGUI _retryLabel;
         private TextMeshProUGUI _settingsLabel;
@@ -79,10 +81,40 @@ namespace Main.UI
 
         // ── 对外接口（由 GameBootstrap 驱动）──────────────────────
 
-        /// <summary>显示当前步骤文本。</summary>
+        /// <summary>显示当前步骤文本（字面量，不走本地化）。</summary>
         public void SetStep(string step)
         {
+            _stepKey = null;
+            _stepArgs = null;
             _statusText.text = step;
+        }
+
+        /// <summary>
+        /// 按文案 key 显示当前步骤（走 <see cref="Localization"/>），切语言时自动重取。
+        /// 参数用于 {0}/{1} 占位符（如游戏名、版本号）。
+        /// </summary>
+        public void SetStepKey(string key, params object[] args)
+        {
+            _stepKey = key;
+            _stepArgs = args;
+            _statusText.text = FormatStep(key, args);
+        }
+
+        private static string FormatStep(string key, object[] args)
+        {
+            if (args == null || args.Length == 0)
+            {
+                return Localization.Get(key);
+            }
+
+            try
+            {
+                return string.Format(Localization.Get(key), args);
+            }
+            catch (FormatException)
+            {
+                return Localization.Get(key);
+            }
         }
 
         /// <summary>是否显示右上角的「设置」按钮（由容器在启动早期调用）。</summary>
@@ -131,6 +163,12 @@ namespace Main.UI
 
         private void OnLanguageChanged(string _)
         {
+            // 当前步骤是用 key 设置的（SetStepKey）：按新语言重新取一次
+            if (_stepKey != null && _statusText != null)
+            {
+                _statusText.text = FormatStep(_stepKey, _stepArgs);
+            }
+
             if (_titleText != null)
             {
                 _titleText.text = Application.productName;

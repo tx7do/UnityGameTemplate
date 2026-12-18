@@ -54,6 +54,14 @@ namespace HotUpdate.Game
             _instance._progressFill.fillAmount = Mathf.Clamp01(progress);
         }
 
+        private void OnDestroy()
+        {
+            if (_instance == this)
+            {
+                _instance = null;
+            }
+        }
+
         private static void Ensure()
         {
             if (_instance != null)

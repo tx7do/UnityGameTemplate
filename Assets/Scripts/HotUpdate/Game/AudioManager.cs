@@ -31,6 +31,8 @@ namespace HotUpdate.Game
         }
 
         /// <summary>订阅设置开关：音乐/音效被关掉时把对应音量置 0。</summary>
+        // 订阅放 OnEnable/OnDisable：AudioManager 是常驻对象，OnEnable 在 AddComponent 后立刻执行，
+        // 与 OnDisable 配对；组件被失活时自动退订，重新激活时再订阅。
         private void OnEnable()
         {
             GameSettings.Changed += OnSettingsChanged;
@@ -87,6 +89,14 @@ namespace HotUpdate.Game
 
             _sfx = gameObject.AddComponent<AudioSource>();
             _sfx.playOnAwake = false;
+        }
+
+        private void OnDestroy()
+        {
+            if (_instance == this)
+            {
+                _instance = null;
+            }
         }
 
         /// <summary>修改音量并持久化到 SaveSystem。</summary>

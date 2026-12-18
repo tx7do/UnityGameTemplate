@@ -144,6 +144,35 @@ namespace PlayModeTests
             Assert.AreEqual("设置", FindText(_panel, "Title"));
         }
 
+        [UnityTest]
+        public IEnumerator Ensure_LoadsValuesFromSaveSlotZero()
+        {
+            // 热更侧 GameSettings 走 SaveSystem 落 persistentDataPath/save/player_settings.json（槽 0）；
+            // 启动期面板必须读同一个文件，否则「启动期改的设置」和「游戏里读到的设置」对不上。
+            var saveDir = System.IO.Path.Combine(Application.persistentDataPath, "save");
+            var path = System.IO.Path.Combine(saveDir, "player_settings.json");
+            System.IO.Directory.CreateDirectory(saveDir);
+            System.IO.File.WriteAllText(path, "{\"music\":false,\"sfx\":true,\"vibration\":false}");
+
+            // 先销毁旧面板（根对象 + 面板自身都要销毁，否则子对象还活着 _instance 不会清空）
+            // 并等一帧（Destroy 帧末生效），让 Ensure 走新建分支重新读盘
+            _panel.SetOnChanged(null);
+            Object.Destroy(_root);
+            Object.Destroy(_panel.gameObject);
+            yield return null;
+
+            _root = new GameObject("[SettingsPanelTestRoot2]");
+            _panel = SettingsPanel.Ensure(_root.transform);
+
+            Assert.IsFalse(_panel.Music, "存档里音乐是关的，面板应读出来");
+            Assert.IsTrue(_panel.Sfx);
+            Assert.IsFalse(_panel.Vibration, "存档里震动是关的，面板应读出来");
+
+            System.IO.File.Delete(path);
+            // 还原默认状态，避免影响下一个用例
+            _panel.SetValues(true, true, true);
+        }
+
         [Test]
         public void CloseButton_HidesPanel()
         {

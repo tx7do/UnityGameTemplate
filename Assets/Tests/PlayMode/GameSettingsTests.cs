@@ -115,6 +115,44 @@ namespace PlayModeTests
         }
 
         [Test]
+        public void Apply_UpdatesValues_PersistsAndBroadcasts()
+        {
+            var events = 0;
+            System.Action<SettingsChanged> handler = _ => events++;
+            GameSettings.Changed += handler;
+
+            // 启动期主包设置面板改的值通过 Apply 同步进热更侧
+            GameSettings.Apply(music: false, sfx: true, vibration: false);
+
+            Assert.IsFalse(GameSettings.Music);
+            Assert.IsTrue(GameSettings.Sfx);
+            Assert.IsFalse(GameSettings.Vibration);
+            Assert.AreEqual(1, events, "Apply 改动了值应广播一次");
+
+            // 落盘验证：清内存态后重新读盘
+            GameSettings.ResetForTests();
+            Assert.IsFalse(GameSettings.Music, "Apply 的结果应持久化");
+            Assert.IsTrue(GameSettings.Sfx);
+            Assert.IsFalse(GameSettings.Vibration);
+
+            GameSettings.Changed -= handler;
+        }
+
+        [Test]
+        public void Apply_SameValues_DoesNotBroadcast()
+        {
+            GameSettings.ResetToDefaults();
+            var events = 0;
+            System.Action<SettingsChanged> handler = _ => events++;
+            GameSettings.Changed += handler;
+
+            GameSettings.Apply(music: true, sfx: true, vibration: true);
+
+            Assert.AreEqual(0, events, "值没变不应广播事件");
+            GameSettings.Changed -= handler;
+        }
+
+        [Test]
         public void AudioManager_PlaySfx_WhenSfxOff_DoesNotThrow()
         {
             GameSettings.Sfx = false;

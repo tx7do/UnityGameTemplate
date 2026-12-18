@@ -1,4 +1,5 @@
 using System.Collections;
+using Common.Localization;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
@@ -57,7 +58,16 @@ namespace HotUpdate.Game
         {
             _switching = true;
 
-            LoadingOverlay.Show($"加载中… {sceneAddress}");
+            // 文案走 Common.Localization（与主包共用同一套语言）。
+            // 默认文案由 Main 的 DefaultLocalization 登记（key = ui.flow.loading）；
+            // 若项目没登记（Get 返回 key 本身），兜底成「加载中… {0}」。
+            var pattern = Localization.Get("ui.flow.loading");
+            if (pattern == "ui.flow.loading")
+            {
+                pattern = "加载中… {0}";
+            }
+
+            LoadingOverlay.Show(string.Format(pattern, sceneAddress));
 
             var handle = Addressables.LoadSceneAsync(sceneAddress, LoadSceneMode.Additive);
             while (!handle.IsDone)

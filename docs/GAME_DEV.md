@@ -140,8 +140,9 @@ GameSettings.Changed += e => { /* e.music / e.sfx / e.vibration */ };
 - `Assets/Scripts/Main/UI/SettingsPanel.cs`：音乐 / 音效 / 震动 三个开关，`PatchUI` 右上角
   「设置」按钮打开（`PatchUI.ShowSettingsButton(Action)`）。
 - `GameBootstrap` 启动早期 `SettingsPanel.Ensure(transform)` 挂到常驻容器，并把按钮回调接上。
-- 开关值立刻生效并写 `Data/player_settings.json`（与 `GameSettings` 同一个文件/字段）；
-  热更 DLL 加载完成后 `GameBootstrap` 调 `GameSettings.Apply(music, sfx, vibration)` 把值同步过去。
+- 开关值立刻生效并写 `save/player_settings.json`（与 `GameSettings` 走同一个 `SaveSystem` 槽 0 的
+  文件/字段）；热更 DLL 加载完成后 `GameBootstrap` 调 `GameSettings.Apply(music, sfx, vibration)`
+  把值同步过去；面板启动时也从同一个文件读回上次的值。
 - 不需要这个面板时：删掉 `SettingsPanel.cs`、`GameBootstrap` 里那两行、`PatchUI` 的
   `ShowSettingsButton` 即可，框架其它部分不受影响。
 

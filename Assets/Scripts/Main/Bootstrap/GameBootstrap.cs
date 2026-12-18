@@ -143,7 +143,7 @@ namespace Main.Bootstrap
 
         private IEnumerator RunFlow()
         {
-            _ui.SetStep("正在初始化…");
+            _ui.SetStepKey("ui.patch.step.init");
             _ui.SetIndeterminate();
 
             // ① HybridCLR：加载 AOT 补充元数据
@@ -152,7 +152,7 @@ namespace Main.Bootstrap
             Log("HybridCLR 初始化完成");
 
             // ② 获取注册表（远程优先，内置兜底）
-            _ui.SetStep("正在获取游戏清单…");
+            _ui.SetStepKey("ui.patch.step.fetchRegistry");
             Log("② 获取游戏注册表");
             _builtinRegistry = GameUpdateManager.GetBuiltinRegistry();
 
@@ -174,9 +174,7 @@ namespace Main.Bootstrap
             registry ??= _builtinRegistry;
             if (registry?.games == null || registry.games.Count == 0)
             {
-                _ui.ShowRetry(
-                    "获取游戏清单失败（服务器不可达且无内置清单）。\n请确认已执行打包、games.json 已生成且本地服务器已启动。",
-                    RetryFlow);
+                _ui.ShowRetry(Localization.Get("ui.patch.step.registryFailed"), RetryFlow);
                 yield break;
             }
 
@@ -219,16 +217,16 @@ namespace Main.Bootstrap
             // ③ 全局最低 App 版本门禁
             if (VersionUtils.IsBelow(Application.version, registry.minAppVersion))
             {
-                var message = $"当前 App 版本 {Application.version} 低于要求的最低版本 " +
-                              $"{registry.minAppVersion}，请更新 App 后重试。";
+                var message = DefaultLocalization.Format("ui.patch.step.appTooOld.message",
+                    Application.version, registry.minAppVersion);
                 Log(message);
-                _ui.SetStep("需要更新 App");
+                _ui.SetStepKey("ui.patch.step.appTooOld");
                 _ui.ShowBlocking(message);
                 yield break;
             }
 
             // ④ 初始化 Addressables（进入任何游戏前都需要）
-            _ui.SetStep("正在初始化 Addressables…");
+            _ui.SetStepKey("ui.patch.step.initAddressables");
             Log("④ 初始化 Addressables");
             // autoReleaseHandle 必须为 false：若 catalog 已缓存，初始化会在协程恢复前完成，
             // 自动释放后的句柄再读 Status 会抛 invalid operation handle
@@ -238,7 +236,8 @@ namespace Main.Bootstrap
             if (initHandle.Status != AsyncOperationStatus.Succeeded)
             {
                 Log("Addressables 初始化失败，无法加载游戏场景");
-                _ui.ShowRetry($"Addressables 初始化失败：{initHandle.OperationException?.Message}", RetryFlow);
+                _ui.ShowRetry(DefaultLocalization.Format("ui.patch.step.addressablesFailed",
+                    initHandle.OperationException?.Message), RetryFlow);
                 Addressables.Release(initHandle);
                 yield break;
             }
@@ -294,7 +293,7 @@ namespace Main.Bootstrap
             _currentGame = remoteGame;
             var gameName = string.IsNullOrEmpty(remoteGame.name) ? remoteGame.id : remoteGame.name;
             _ui.Show(); // 从大厅进入时确保 PatchUI 可见
-            _ui.SetStep($"进入 {gameName}…");
+            _ui.SetStepKey("ui.patch.step.enterGame", gameName);
             _ui.SetIndeterminate();
 
             // 1) 按游戏检查并下载代码
@@ -302,7 +301,7 @@ namespace Main.Bootstrap
             var effective = local ?? remoteGame;
             if (enableHotUpdate && GameUpdateManager.HasUpdate(remoteGame, local))
             {
-                _ui.SetStep($"下载 {gameName} v{remoteGame.version}…");
+                _ui.SetStepKey("ui.patch.step.downloadGame", gameName, remoteGame.version);
                 Log($"[{remoteGame.id}] 发现新版本 {remoteGame.version}，开始下载");
                 var downloadTask = GameUpdateManager.DownloadGame(remoteGame, OnDownloadProgress);
                 yield return WaitForTask(downloadTask);
@@ -326,7 +325,7 @@ namespace Main.Bootstrap
             _ui.SetVersions(Application.version, effective.version);
 
             // 2) 加载热更程序集并执行该游戏入口
-            _ui.SetStep($"加载 {gameName} 热更代码…");
+            _ui.SetStepKey("ui.patch.step.loadHotCode", gameName);
             _ui.SetIndeterminate();
             if (!HotUpdateLoader.EnsureLoaded(effective, Log) || !HotUpdateLoader.InvokeEntry(effective, Log))
             {
@@ -341,7 +340,7 @@ namespace Main.Bootstrap
             // 3) 按该游戏的 label 预下载资源；失败不阻塞（场景加载会按需拉取）
             //    先解析 label 对应的全部资源位置再下载：label 常同时命中场景与预制体等不同类型，
             //    直接 DownloadDependenciesAsync(label) 会因类型歧义抛 InvalidKeyException
-            _ui.SetStep($"下载 {gameName} 资源…");
+            _ui.SetStepKey("ui.patch.step.downloadAssets", gameName);
             _ui.SetIndeterminate();
             Log($"[{remoteGame.id}] 预下载资源 (label={effective.label})");
             var locHandle = Addressables.LoadResourceLocationsAsync(effective.label, typeof(object));
@@ -384,7 +383,7 @@ namespace Main.Bootstrap
             // 4) 加载该游戏的入口场景
             //    先盖住：Single 模式在新场景激活的同一帧就会销毁 Splash 场景，
             //    期间游戏场景若尚未渲染出内容就会露出空白帧
-            _ui.SetStep($"加载 {gameName} 场景…");
+            _ui.SetStepKey("ui.patch.step.loadScene", gameName);
             if (!ScreenFader.IsCovered)
             {
                 _fader.SetImmediate(0f);
@@ -488,7 +487,7 @@ namespace Main.Bootstrap
         private void FailRetryable(string message)
         {
             Log(message);
-            _ui.SetStep("出错了");
+            _ui.SetStepKey("ui.patch.step.error");
             _ui.ShowRetry(message, RetryFlow);
         }
 

@@ -105,6 +105,24 @@ namespace PlayModeTests
             Assert.AreEqual(0f, FindFill().fillAmount, 1e-4f);
         }
 
+        [UnityTest]
+        public IEnumerator Destroy_ClearsStaticInstance()
+        {
+            LoadingOverlay.Show();
+            var go = GameObject.Find("[LoadingOverlay]");
+            Assert.NotNull(go);
+
+            Object.Destroy(go);
+            yield return null;
+
+            // 静态引用应已清空：再 Show 会重新建一个（而不是访问已销毁对象）
+            LoadingOverlay.Show("重建");
+
+            var all = Object.FindObjectsByType<LoadingOverlay>(FindObjectsSortMode.None);
+            Assert.AreEqual(1, all.Length, "销毁后再次 Show 应重新创建一个遮罩");
+            Assert.IsTrue(GameObject.Find("[LoadingOverlay]").activeSelf);
+        }
+
         private static Image FindFill()
         {
             var go = GameObject.Find("[LoadingOverlay]");

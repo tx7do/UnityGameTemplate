@@ -17,6 +17,7 @@ namespace Main.UI
     /// 开关值通过回调交给上层（GameBootstrap 的 OnSettingsChanged；热更侧加载后
     /// 由 GameBootstrap.SyncSettingsToHotUpdate 调 HotUpdate.Game.GameSettings.Apply 同步）；热更侧未加载时回调为空，
     /// 面板仍可开关（值先留在面板里，加载后再同步一次）。
+    /// 读取路径与热更侧 GameSettings 一致：persistentDataPath/save/player_settings.json。
     /// </summary>
     public class SettingsPanel : MonoBehaviour
     {
@@ -75,10 +76,14 @@ namespace Main.UI
             return _instance;
         }
 
-        /// <summary>启动时从存档恢复上次的开关（key 与热更侧 GameSettings 一致，主包不依赖热更程序集）。</summary>
+        /// <summary>
+        /// 启动时从存档恢复上次的开关（key 与热更侧 GameSettings 一致，主包不依赖热更程序集）。
+        /// 路径必须与 SaveSystem 的默认槽一致：persistentDataPath/save/player_settings.json
+        /// （槽 0 = save/，其它槽 save/slot_N/；设置属于全局，只读槽 0）。
+        /// </summary>
         private void SetValuesFromSave()
         {
-            var path = System.IO.Path.Combine(Application.persistentDataPath, "Data", "player_settings.json");
+            var path = System.IO.Path.Combine(Application.persistentDataPath, "save", "player_settings.json");
             if (!System.IO.File.Exists(path))
             {
                 return;

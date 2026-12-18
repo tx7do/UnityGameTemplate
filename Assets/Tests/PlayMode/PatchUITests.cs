@@ -150,6 +150,38 @@ namespace PlayModeTests
         }
 
         [Test]
+        public void SetStepKey_UsesLocalizedTextWithArgs()
+        {
+            _ui.SetStepKey("ui.patch.step.enterGame", "示例游戏");
+
+            Assert.AreEqual("进入 示例游戏…", FindText("Status").text);
+
+            Localization.Language = "en";
+            Assert.AreEqual("Entering 示例游戏…", FindText("Status").text, "切语言后步骤文案应重新取");
+
+            Localization.Language = "zh-CN";
+            Assert.AreEqual("进入 示例游戏…", FindText("Status").text);
+        }
+
+        [Test]
+        public void SetStepKey_UnknownKey_FallsBackToKey()
+        {
+            _ui.SetStepKey("ui.not.registered");
+
+            Assert.AreEqual("ui.not.registered", FindText("Status").text);
+        }
+
+        [Test]
+        public void SetStep_Literal_IsNotRefreshedOnLanguageChange()
+        {
+            _ui.SetStep("自定义步骤");
+
+            Localization.Language = "en";
+
+            Assert.AreEqual("自定义步骤", FindText("Status").text, "字面量步骤不随语言变化");
+        }
+
+        [Test]
         public void ShowRetry_ShowsMessageAndButton_InvokesCallback()
         {
             var clicked = 0;
