@@ -57,6 +57,7 @@ namespace AddressablesCrypto.Editor
             RunCase("内存：Clear 与擦 PE 头边界", MemoryHelpers);
             RunCase("AES-CTR：缓存上限与淘汰后正确性", AesCtrCacheBound);
             RunCase("AES-CTR：同密钥多文件缓存命中（性能）", AesCtrSameKeyCacheHit);
+            RunCase("AES-CTR：旧派生产物仍能解开（兼容）", AesCtrLegacyCompat);
 
             Debug.Log(_failures == 0
                 ? $"[Unit] PASS（{_passed} 项）"
@@ -842,6 +843,90 @@ namespace AddressablesCrypto.Editor
             var decrypted = (byte[])results[7].Clone();
             provider.Transform(decrypted, 0, decrypted.Length, 0, key7);
             CheckEqual(plain, decrypted, "缓存回环后解密失败");
+        }
+
+        /// <summary>
+        /// 旧派生（性能优化前：salt 进 PBKDF2、counter 从 0 起）的产物仍能解开。
+        ///
+        /// 磁盘上可能还有旧构建产物（StreamingAssets 内置 DLL、上一版服务器包），
+        /// 解密端先试新方案，解出来不是 PE/UnityFS 再用 TryTransformLegacy 试一次。
+        /// 这里手工用旧派生加密一份数据，验证回退路径能把原文还原。
+        /// </summary>
+        private static void AesCtrLegacyCompat()
+        {
+            var provider = new AesCtrCryptoProvider();
+            var key = Utf8("legacy-compat-key");
+            var plain = Pattern(200, 41);
+            var fileSalt = 0x1234567;
+
+            // 手工用旧派生加密：PBKDF2(mixed, "ACRCTR" + mixed)，counter 从 2（头长 32/16）起
+            // mixed = key 末尾拼 4 字节 fileSalt（与 CryptoFileFormat.MixKey 一致）
+            var mixed = new byte[key.Length + 4];
+            key.CopyTo(mixed, 0);
+            mixed[key.Length] = (byte)fileSalt;
+            mixed[key.Length + 1] = (byte)(fileSalt >> 8);
+            mixed[key.Length + 2] = (byte)(fileSalt >> 16);
+            mixed[key.Length + 3] = (byte)(fileSalt >> 24);
+            byte[] legacyCipher;
+            try
+            {
+                var salt = new byte[6 + mixed.Length];
+                Encoding.ASCII.GetBytes("ACRCTR").CopyTo(salt, 0);
+                mixed.CopyTo(salt, 6);
+
+                using var kdf = new System.Security.Cryptography.Rfc2898DeriveBytes(
+                    mixed, salt, 20000, System.Security.Cryptography.HashAlgorithmName.SHA256);
+                var aesKey = kdf.GetBytes(32);
+
+                // 自描述头 + 密文
+                legacyCipher = new byte[32 + plain.Length];
+                Encoding.ASCII.GetBytes("ACR1").CopyTo(legacyCipher, 0);
+                legacyCipher[4] = provider.AlgorithmId;
+                BitConverter.GetBytes(fileSalt).CopyTo(legacyCipher, 5);
+                BitConverter.GetBytes(plain.Length).CopyTo(legacyCipher, 9);
+                Buffer.BlockCopy(plain, 0, legacyCipher, 32, plain.Length);
+
+                using var aes = System.Security.Cryptography.Aes.Create();
+                aes.Mode = System.Security.Cryptography.CipherMode.ECB;
+                aes.Padding = System.Security.Cryptography.PaddingMode.None;
+                aes.Key = aesKey;
+                using var enc = aes.CreateEncryptor();
+
+                var cb = new byte[16];
+                var ks = new byte[16];
+                var counter = 2UL;
+                for (var pos = 0; pos < plain.Length; pos += 16)
+                {
+                    for (var i = 0; i < 8; i++) cb[i] = (byte)(counter >> ((7 - i) * 8));
+                    for (var i = 8; i < 16; i++) cb[i] = 0;
+                    enc.TransformBlock(cb, 0, 16, ks, 0);
+                    var run = Math.Min(16, plain.Length - pos);
+                    for (var i = 0; i < run; i++) legacyCipher[32 + pos + i] ^= ks[i];
+                    counter++;
+                }
+            }
+            finally
+            {
+                CryptoRuntime.Clear(mixed);
+            }
+
+            // DecryptToBody 是就地解密（会改写传入的数组），留一份原文给回退用
+            var original = (byte[])legacyCipher.Clone();
+
+            // 新方案解出来不是原文（证明真的走了回退）
+            var fresh = CryptoRuntime.DecryptToBody(legacyCipher, key, provider);
+            Check(!fresh.SequenceEqual(plain), "新方案居然解开了旧派生产物（测试构造有误？）");
+
+            // 旧派生回退能还原
+            var copy = (byte[])original.Clone();
+            Check(CryptoRuntime.TryDecryptToBodyLegacy(copy, key, provider), "旧派生回退返回 false");
+            var legacyBody = copy.Skip(CryptoFileFormat.HeaderSize).ToArray();
+            CheckEqual(plain, legacyBody, "旧派生回退解不回原文");
+
+            // 用新派生的产物不会误触发回退：新方案直接解对
+            var encrypted = CryptoFileFormat.Encrypt(plain, key, provider, 0x7654321);
+            var body = CryptoRuntime.DecryptToBody(encrypted, key, provider);
+            CheckEqual(plain, body, "新派生产物解不回原文");
         }
     }
 }

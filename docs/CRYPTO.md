@@ -365,7 +365,7 @@ CryptoKeyFetcher.SetKeyFromLogin(loginResponse.cryptoKey, accountId);
 | `AddressablesCrypto.Editor.CryptoSmokeTest.Run` | 加解密往返、幂等、明文识别 |
 | `AddressablesCrypto.Editor.CryptoStrengthTest.Run` | AES-CTR 与异或的强度对比 |
 | `AddressablesCrypto.Editor.CryptoE2ETest.Run` | 端到端打包 → 解密 → 加载 |
-| `AddressablesCrypto.Editor.CryptoUnitTest.Run` | 24 项单测：格式、边界、缓存上限、派生缓存命中（性能） |
+| `AddressablesCrypto.Editor.CryptoUnitTest.Run` | 25 项单测：格式、边界、缓存上限、派生缓存命中（性能）、旧派生兼容 |
 | `AddressablesCrypto.Editor.KeySourceTest.Run` | 三级密钥来源与回落 |
 | `AddressablesCrypto.Editor.HardeningTest.Run` | 密钥副本隔离、擦 PE 头、反调试开关、MD5 复验 |
 | `EditorTools.RegistryKeyE2ETest.Run` | 注册表密钥端到端（构建 → games.json → 运行期取钥） |
