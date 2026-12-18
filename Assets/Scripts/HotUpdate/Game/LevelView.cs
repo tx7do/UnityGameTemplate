@@ -1,0 +1,294 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace HotUpdate.Game
+{
+    /// <summary>
+    /// 示例玩法的 UI（可删）：纯代码构建，跨关卡常驻。
+    ///
+    /// 结构：Canvas(overlay) → 顶部标题 + 分数 + 关卡名；底部「加一分」「下一关」「重置」三个按钮。
+    /// 分数只订阅 <see cref="SampleEvents.ScoreChanged"/>，不直接碰 <see cref="SampleGame"/> 的数据，
+    /// 演示「逻辑改数据 → 发事件 → UI 刷新」的解耦写法。
+    ///
+    /// 换成自己的玩法后删掉本文件即可；<see cref="LevelMarker"/> 里的关卡名/主题色
+    /// 会被这里读到，用来刷新标题与按钮颜色。
+    /// </summary>
+    public class LevelView : MonoBehaviour
+    {
+        private static LevelView _instance;
+
+        private static readonly Color TextColor = Color.white;
+        private static readonly Color SubTextColor = new Color(0.75f, 0.78f, 0.85f, 1f);
+        private static readonly Color PanelColor = new Color(0f, 0f, 0f, 0.35f);
+        private static readonly Color ScoreColor = new Color(1f, 0.85f, 0.35f, 1f);
+        private static readonly Color ButtonColor = new Color(0.22f, 0.48f, 0.90f, 1f);
+        private static readonly Color ButtonAltColor = new Color(0.85f, 0.55f, 0.20f, 1f);
+        private static readonly Color ButtonResetColor = new Color(0.45f, 0.45f, 0.50f, 1f);
+
+        private static Sprite _whiteSprite;
+
+        private TextMeshProUGUI _scoreText;
+        private TextMeshProUGUI _levelText;
+        private Image _levelPanel;
+        private Button _addButton;
+
+        /// <summary>确保 UI 存在（幂等），并按当前关卡刷新显示。</summary>
+        public static void Ensure(int levelIndex)
+        {
+            if (_instance == null)
+            {
+                var go = new GameObject("[SampleGameUI]");
+                DontDestroyOnLoad(go);
+                _instance = go.AddComponent<LevelView>();
+            }
+
+            _instance.RefreshLevel(levelIndex);
+            _instance.RefreshScore(SampleGame.State.score);
+        }
+
+        private void OnEnable()
+        {
+            EventBus.Subscribe<SampleEvents.ScoreChanged>(OnScoreChanged);
+            SceneManager.sceneLoaded += OnSceneLoaded;
+        }
+
+        private void OnDisable()
+        {
+            EventBus.Unsubscribe<SampleEvents.ScoreChanged>(OnScoreChanged);
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+        }
+
+        private void Awake()
+        {
+            Build();
+        }
+
+        private void OnDestroy()
+        {
+            if (_instance == this)
+            {
+                _instance = null;
+            }
+        }
+
+        private void OnScoreChanged(SampleEvents.ScoreChanged evt)
+        {
+            RefreshScore(evt.score);
+        }
+
+        private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            // 关卡场景加载完才有 LevelMarker 可读，重新按当前关卡刷新一次
+            RefreshLevel(SampleGame.State.levelIndex);
+        }
+
+        private void RefreshScore(int score)
+        {
+            if (_scoreText != null)
+            {
+                _scoreText.text = $"分数  {score}";
+            }
+        }
+
+        private void RefreshLevel(int levelIndex)
+        {
+            if (_levelText == null)
+            {
+                return;
+            }
+
+            var marker = FindMarker();
+            var levelName = marker != null ? marker.levelName : $"第 {levelIndex + 1} 关";
+            var accent = marker != null ? marker.accent : ButtonColor;
+
+            _levelText.text = levelName;
+            if (_levelPanel != null)
+            {
+                _levelPanel.color = new Color(accent.r, accent.g, accent.b, 0.22f);
+            }
+
+            if (_addButton != null)
+            {
+                var image = _addButton.targetGraphic as Image;
+                if (image != null)
+                {
+                    image.color = accent;
+                }
+            }
+        }
+
+        private static LevelMarker FindMarker()
+        {
+            var markers = FindObjectsByType<LevelMarker>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            return markers.Length > 0 ? markers[0] : null;
+        }
+
+        // ── UI 构建（纯代码，不依赖场景与预制体） ──────────────────
+
+        private void Build()
+        {
+            var canvasGO = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            canvasGO.transform.SetParent(transform, false);
+            var canvas = canvasGO.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 100;
+
+            var scaler = canvasGO.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1280f, 720f);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            EnsureEventSystem();
+
+            var root = CreatePanel(canvasGO.transform, "Root", new Color(0f, 0f, 0f, 0f), false);
+            Stretch(root.rectTransform);
+
+            // 顶部：关卡名条
+            var header = CreatePanel(root.transform, "Header", PanelColor, false);
+            SetBox(header.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(560f, 56f));
+            _levelPanel = header;
+
+            _levelText = CreateText(header.transform, "LevelName", 26, TextColor, TextAnchor.MiddleCenter);
+            Stretch(_levelText.rectTransform);
+            _levelText.text = "第 1 关";
+
+            // 分数
+            _scoreText = CreateText(root.transform, "Score", 44, ScoreColor, TextAnchor.MiddleCenter);
+            SetBox(_scoreText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 60f), new Vector2(560f, 80f));
+
+            // 底部按钮
+            var buttons = CreatePanel(root.transform, "Buttons", new Color(0f, 0f, 0f, 0f), false);
+            SetBox(buttons.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(900f, 72f));
+
+            _addButton = CreateButton(buttons.transform, "AddButton", "加一分", ButtonColor, OnAddClicked);
+            SetBox(_addButton.GetComponent<RectTransform>(), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0f), new Vector2(240f, 64f));
+
+            var next = CreateButton(buttons.transform, "NextLevelButton", "下一关", ButtonAltColor, SampleGame.NextLevel);
+            SetBox(next.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(240f, 64f));
+
+            var reset = CreateButton(buttons.transform, "ResetButton", "重置", ButtonResetColor, SampleGame.ResetProgress);
+            SetBox(reset.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(240f, 64f));
+
+            // 底部提示
+            var hint = CreateText(root.transform, "Hint", 16, SubTextColor, TextAnchor.MiddleCenter);
+            SetBox(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(900f, 24f));
+            hint.text = "Esc 返回大厅 · 进度自动存档";
+        }
+
+        private void OnAddClicked()
+        {
+            SampleGame.AddScore();
+
+            // Tween 反馈：按钮弹一下再回弹
+            var rt = _addButton.transform;
+            Tween.ScaleTo(rt, Vector3.one * 0.9f, 0.08f, Tween.Ease.OutQuad, () =>
+                Tween.ScaleTo(rt, Vector3.one, 0.16f, Tween.Ease.OutBack));
+        }
+
+        private static void EnsureEventSystem()
+        {
+            if (FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>() != null)
+            {
+                return;
+            }
+
+            var go = new GameObject("EventSystem", typeof(UnityEngine.EventSystems.EventSystem));
+            DontDestroyOnLoad(go);
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+            var moduleType = System.Type.GetType("UnityEngine.InputSystem.UI.InputSystemUIInputModule, Unity.InputSystem");
+            if (moduleType != null)
+            {
+                go.AddComponent(moduleType);
+                return;
+            }
+#endif
+            go.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
+        }
+
+        private static Sprite WhiteSprite()
+        {
+            if (_whiteSprite != null)
+            {
+                return _whiteSprite;
+            }
+
+            var tex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+            tex.SetPixel(0, 0, Color.white);
+            tex.Apply();
+            _whiteSprite = Sprite.Create(tex, new Rect(0f, 0f, 1f, 1f), new Vector2(0.5f, 0.5f), 1f);
+            return _whiteSprite;
+        }
+
+        private static Image CreatePanel(Transform parent, string name, Color color, bool raycast)
+        {
+            var go = new GameObject(name, typeof(Image));
+            go.transform.SetParent(parent, false);
+            var image = go.GetComponent<Image>();
+            image.sprite = WhiteSprite();
+            image.color = color;
+            image.raycastTarget = raycast;
+            return image;
+        }
+
+        private static TextMeshProUGUI CreateText(Transform parent, string name, int fontSize, Color color, TextAnchor alignment)
+        {
+            var go = new GameObject(name, typeof(TextMeshProUGUI));
+            go.transform.SetParent(parent, false);
+            var text = go.GetComponent<TextMeshProUGUI>();
+            text.fontSize = fontSize;
+            text.color = color;
+            text.alignment = ToAlignment(alignment);
+            text.enableWordWrapping = false;
+            text.raycastTarget = false;
+            return text;
+        }
+
+        private static Button CreateButton(Transform parent, string name, string label, Color color, System.Action onClick)
+        {
+            var image = CreatePanel(parent, name, color, true);
+            var button = image.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.onClick.AddListener(() => onClick?.Invoke());
+
+            var text = CreateText(image.transform, "Label", 24, Color.white, TextAnchor.MiddleCenter);
+            text.text = label;
+            Stretch(text.rectTransform);
+            return button;
+        }
+
+        private static TextAlignmentOptions ToAlignment(TextAnchor anchor)
+        {
+            switch (anchor)
+            {
+                case TextAnchor.UpperLeft: return TextAlignmentOptions.TopLeft;
+                case TextAnchor.UpperCenter: return TextAlignmentOptions.Top;
+                case TextAnchor.UpperRight: return TextAlignmentOptions.TopRight;
+                case TextAnchor.MiddleLeft: return TextAlignmentOptions.Left;
+                case TextAnchor.MiddleRight: return TextAlignmentOptions.Right;
+                case TextAnchor.LowerLeft: return TextAlignmentOptions.BottomLeft;
+                case TextAnchor.LowerCenter: return TextAlignmentOptions.Bottom;
+                case TextAnchor.LowerRight: return TextAlignmentOptions.BottomRight;
+                default: return TextAlignmentOptions.Center;
+            }
+        }
+
+        private static void Stretch(RectTransform rt)
+        {
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+
+        private static void SetBox(RectTransform rt, Vector2 anchor, Vector2 pivot, Vector2 anchoredPosition, Vector2 size)
+        {
+            rt.anchorMin = anchor;
+            rt.anchorMax = anchor;
+            rt.pivot = pivot;
+            rt.anchoredPosition = anchoredPosition;
+            rt.sizeDelta = size;
+        }
+    }
+}

@@ -41,6 +41,9 @@ namespace HotUpdate.Game
 
             // 示例：进入场景后订阅场景就绪，拿到场景里的对象做后续布置
             SceneManager.sceneLoaded += OnSceneLoaded;
+
+            // 最小可玩示例（点一下加分 / 存档 / 切关卡）：不需要就删掉这一行和 SampleGame.cs
+            SampleGame.Enter();
         }
 
         /// <summary>

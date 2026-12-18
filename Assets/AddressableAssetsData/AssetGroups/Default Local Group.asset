@@ -27,6 +27,18 @@ MonoBehaviour:
     m_SerializedLabels:
     - games/main
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9dd9c1f94ad740b4dbaba578c9ceca79
+    m_Address: games/main/Levels/Level1
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - games/main
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c9fe69fe566ec814a99ae131d88d9930
+    m_Address: games/main/Levels/Level2
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - games/main
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: f4cd695c5f1727a4994b58dee21c5848, type: 2}
   m_SchemaSet:

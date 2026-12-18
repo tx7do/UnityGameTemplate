@@ -1,5 +1,8 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
+using UnityEngine.ResourceManagement.AsyncOperations;
+using UnityEngine.ResourceManagement.ResourceProviders;
 using UnityEngine.SceneManagement;
 
 namespace HotUpdate.Game
@@ -9,13 +12,18 @@ namespace HotUpdate.Game
     ///
     /// 入口场景由容器加载（Single 模式），所以"换关卡"实际是 Additive 加载关卡场景再卸载当前场景。
     /// 所有场景都要是 Addressable 且带本游戏的 label，否则打包后远程拉不到。
+    ///
+    /// 注意：关卡场景只能通过 Addressables 加载（<see cref="Addressables.LoadSceneAsync(string, LoadSceneMode)"/>）。
+    /// Editor 里 SceneManager.LoadSceneAsync 只认 Build Settings 的场景列表，不会去查 Addressables 目录；
+    /// 而 Addressables 加载在 Editor 和真机走同一条路径，行为一致。
     /// </summary>
     public static class GameFlow
     {
         private static string _currentScene;
         private static bool _switching;
+        private static AsyncOperationHandle<SceneInstance> _levelHandle;
 
-        /// <summary>当前正在玩的场景名（由 LoadLevel 维护）。</summary>
+        /// <summary>当前正在玩的场景地址（由 LoadLevel 维护）。</summary>
         public static string CurrentScene => _currentScene;
 
         /// <summary>
@@ -48,40 +56,46 @@ namespace HotUpdate.Game
         private static IEnumerator SwitchRoutine(string sceneAddress)
         {
             _switching = true;
-            var previous = _currentScene;
 
             LoadingOverlay.Show($"加载中… {sceneAddress}");
 
-            var op = SceneManager.LoadSceneAsync(sceneAddress, LoadSceneMode.Additive);
-            if (op == null)
+            var handle = Addressables.LoadSceneAsync(sceneAddress, LoadSceneMode.Additive);
+            while (!handle.IsDone)
             {
-                Debug.LogError($"[GameFlow] 场景加载失败（未标记 Addressable？）: {sceneAddress}");
+                LoadingOverlay.SetProgress(handle.PercentComplete);
+                yield return null;
+            }
+
+            if (handle.Status != AsyncOperationStatus.Succeeded)
+            {
+                Debug.LogError($"[GameFlow] 场景加载失败（未标记 Addressable？）: {sceneAddress} " +
+                               $"({handle.OperationException?.Message})");
                 LoadingOverlay.Hide();
                 _switching = false;
                 yield break;
             }
 
-            while (!op.isDone)
-            {
-                LoadingOverlay.SetProgress(op.progress);
-                yield return null;
-            }
-
             _currentScene = sceneAddress;
-            var loaded = SceneManager.GetSceneByName(sceneAddress);
+            var loaded = handle.Result.Scene;
             if (loaded.IsValid())
             {
                 SceneManager.SetActiveScene(loaded);
             }
 
             // 卸载上一个关卡，保留入口场景与容器
-            if (!string.IsNullOrEmpty(previous) && previous != sceneAddress)
+            if (_levelHandle.IsValid() && _levelHandle.Result.Scene != loaded)
             {
-                var prevScene = SceneManager.GetSceneByName(previous);
-                if (prevScene.IsValid() && prevScene.isLoaded)
+                var prevHandle = _levelHandle;
+                _levelHandle = handle;
+                var unload = Addressables.UnloadSceneAsync(prevHandle);
+                while (!unload.IsDone)
                 {
-                    yield return SceneManager.UnloadSceneAsync(prevScene);
+                    yield return null;
                 }
+            }
+            else
+            {
+                _levelHandle = handle;
             }
 
             LoadingOverlay.SetProgress(1f);

@@ -115,6 +115,21 @@ LoadingOverlay.Hide();
 `AudioManager.Instance.SetVolumes(bgm, sfx)` 会持久化到 `SaveSystem`（key `audio_settings`），
 下次启动自动恢复；首次没有存档时用默认值（bgm 0.6 / sfx 1.0）。
 
+## 最小可玩示例（SampleGame，可删）
+
+`Assets/Scripts/HotUpdate/Game/SampleGame.cs` 演示框架能力怎么拼起来，不是玩法：
+
+- 点「加一分」→ `SampleGame.AddScore()` 改数据、`SaveSystem` 落盘、`EventBus.Publish(ScoreChanged)` 通知 UI
+- 点「下一关」→ `GameFlow.LoadLevel("games/main/Levels/Level1|Level2")`，自动带加载遮罩
+- 点「重置」→ 清空存档并切回第一关
+- 分数只由 `LevelView` 订阅 `SampleEvents.ScoreChanged` 刷新，逻辑与 UI 不直接引用
+
+涉及文件：`SampleGame.cs`、`LevelView.cs`（纯代码 UI）、`LevelMarker.cs`（关卡场景标记组件）、
+`Assets/AddressableAssets/Games/main/Levels/Level1.unity|Level2.unity`。
+入口在 `GameMain.Run()` 里用一行 `SampleGame.Enter()` 触发。
+
+换成自己的玩法时：删掉这些文件与场景，再去掉 `GameMain.Run()` 里那一行即可，框架不依赖它们。
+
 ## 入口与退出
 
 `GameMain.Run()` 在 DLL 加载完成、资源预下载完成后调用一次，紧接着加载入口场景。
@@ -200,7 +215,7 @@ var data = SaveSystem.Load<SaveData>("slot0");
 | 程序集 | 覆盖 |
 |--------|------|
 | `EditorTests` | 清单契约（`GameRegistryTests`）、版本门禁（`VersionUtilsTests`）、MD5/加密（`CryptoUtilsTests`）、事件总线（`EventBusTests`）、缓动曲线（`TweenTests`） |
-| `PlayModeTests` | 端到端冒烟（`HotUpdateFlowSmokeTests`）、对象池（`ObjectPoolTests`） |
+| `PlayModeTests` | 端到端冒烟（`HotUpdateFlowSmokeTests`）、对象池（`ObjectPoolTests`）、最小示例（`SampleGameTests`） |
 
 改了 `games.json` 结构、版本比较、事件总线或缓动逻辑后，跑一遍 `Window → General → Test Runner`。
 

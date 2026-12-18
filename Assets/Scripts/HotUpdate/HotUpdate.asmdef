@@ -4,6 +4,7 @@
     "references": [
         "Common",
         "Unity.TextMeshPro",
+        "UnityEngine.UI",
         "Obfuz.Runtime",
         "Unity.Addressables",
         "Unity.ResourceManager"
