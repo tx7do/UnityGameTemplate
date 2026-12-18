@@ -29,6 +29,7 @@ python tools/new_game.py mygame "我的游戏"   # 或 Unity 菜单 Game/新建�
 | 存档（原子写、JSON） | `Assets/Scripts/HotUpdate/Game/SaveSystem.cs` |
 | BGM/音效（带缓存、跨场景常驻） | `Assets/Scripts/HotUpdate/Game/AudioManager.cs` |
 | 暂停（含切后台） | `Assets/Scripts/HotUpdate/Game/GamePause.cs` |
+| 文本渲染（TMP，内置中文字体 NotoSansSC） | `Assets/TextMesh Pro/`，UI 用 `TextMeshProUGUI` |
 | 公共层（所有游戏共用的代码） | `Assets/Scripts/HotUpdate/Games/Shared/` |
 | 场景内容探针（验证热更闭环，可删） | `Assets/Scripts/HotUpdate/Game/SceneProbe.cs`、`SmokeProbe.cs` |
 | 新建游戏脚手架 | `tools/new_game.py`、菜单 `Game/新建游戏…` |

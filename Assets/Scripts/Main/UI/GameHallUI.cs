@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Main.Games;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 
 namespace Main.UI
 {
@@ -21,7 +22,7 @@ namespace Main.UI
         private static readonly Color SubTextColor = new(0.75f, 0.75f, 0.75f);
         private static readonly Color ButtonColor = new(0.18f, 0.42f, 0.78f);
 
-        private Text _registryVersionText;
+        private TextMeshProUGUI _registryVersionText;
 
         /// <summary>进入某游戏时收起大厅（PatchUI 会覆盖在最上层显示进度）。</summary>
         public void Hide()

@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 
 namespace Main.UI
 {
@@ -20,9 +21,9 @@ namespace Main.UI
         private static readonly Color SubTextColor = new(0.75f, 0.75f, 0.75f);
         private static readonly Color ButtonColor = new(0.20f, 0.48f, 0.90f);
 
-        private Text _statusText;
-        private Text _percentText;
-        private Text _versionText;
+        private TextMeshProUGUI _statusText;
+        private TextMeshProUGUI _percentText;
+        private TextMeshProUGUI _versionText;
         private Image _progressFill;
         private GameObject _retryButton;
 

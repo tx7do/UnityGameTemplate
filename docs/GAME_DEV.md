@@ -27,6 +27,18 @@ Assets/AddressableAssets/Games/<gameId>/
 
 游戏外的资源（Bootstrap 场景、主包 UI）放 `Assets/AddressableAssets/` 其它目录，不进 label。
 
+## UI 与文本
+
+模板默认使用 **TextMeshPro**（`TextMeshProUGUI` / `TextMeshPro`），不要再用旧版 `UnityEngine.UI.Text`。
+
+- 默认字体是 `Assets/TextMesh Pro/Resources/Fonts & Materials/NotoSansSC SDF.asset`（动态字体，**支持中文**，
+  首次用到某个字时自动生成字形）。改默认字体：`TMP Settings.asset` 的 `Default Font Asset`。
+- 字体文件 `Assets/TextMesh Pro/Fonts/NotoSansSC-VF.ttf` 是可变字体，想换成其它字体：
+  放进 `Fonts/` → 右键 `Create/TextMeshPro/Font Asset`，再拖到 TMP Settings。
+- 代码里建 UI 可参考 `Assets/Scripts/Main/UI/UiBuilder.cs`（`CreateText` 返回 `TextMeshProUGUI`）。
+- 动态字体会在运行时按需生成字形，首帧会有少量开销；固定文案多的界面可在编辑器里把字体
+  切成 Static 并预生成字符集，或保留 Dynamic 并在加载时预热。
+
 ## 入口与退出
 
 `GameMain.Run()` 在 DLL 加载完成、资源预下载完成后调用一次，紧接着加载入口场景。
