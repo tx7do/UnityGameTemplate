@@ -39,7 +39,7 @@ namespace Main
             var log = onLog ?? AddressablesCrypto.CryptoLog.Info;
 
 #if UNITY_EDITOR
-            log($"[HotUpdateLoader] Editor 环境，热更程序集已由 Unity 加载（{game.id}）");
+            log($"[HotUpdateLoader] Editor 环境，热更程序集已由 Unity 加载（{game?.id}）");
             return true;
 #else
             if (game?.dlls == null || game.dlls.Count == 0)

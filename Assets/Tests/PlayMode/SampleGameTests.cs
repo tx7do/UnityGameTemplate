@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using HotUpdate.Game;
 using NUnit.Framework;
 using UnityEngine;
@@ -126,6 +127,53 @@ namespace PlayModeTests
             var marker = Object.FindFirstObjectByType<LevelMarker>();
             Assert.NotNull(marker, "Level1 场景应包含 LevelMarker");
             Assert.AreEqual("第一关", marker.levelName);
+
+            // 分数文案随事件刷新：Enter 幂等，会按当前存档刷新分数文本
+            var scoreText = view.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true)
+                .FirstOrDefault(t => t.name == "Score");
+            Assert.NotNull(scoreText, "示例 UI 应有分数文本");
+
+            SampleGame.AddScore();
+            SampleGame.Enter();
+            Assert.IsTrue(scoreText.text.Contains(SampleGame.State.score.ToString()),
+                $"加分后分数文本应刷新，实际: {scoreText.text}");
+        }
+
+        [UnityTest]
+        public IEnumerator AddButton_IncrementsScore()
+        {
+            SampleGame.Enter();
+            yield return new WaitForSecondsRealtime(1.5f);
+
+            var view = GameObject.Find("[SampleGameUI]");
+            Assert.NotNull(view);
+
+            var button = view.GetComponentsInChildren<UnityEngine.UI.Button>(true)
+                .FirstOrDefault(b => b.name == "AddButton");
+            Assert.NotNull(button, "示例 UI 应有加一分按钮");
+
+            var before = SampleGame.State.score;
+            button.onClick.Invoke();
+
+            Assert.AreEqual(before + 1, SampleGame.State.score, "点按钮应加一分");
+        }
+
+        [UnityTest]
+        public IEnumerator NextLevelButton_SwitchesToSecondLevel()
+        {
+            SampleGame.Enter();
+            yield return new WaitForSecondsRealtime(1.5f);
+
+            var view = GameObject.Find("[SampleGameUI]");
+            var button = view.GetComponentsInChildren<UnityEngine.UI.Button>(true)
+                .FirstOrDefault(b => b.name == "NextLevelButton");
+            Assert.NotNull(button, "示例 UI 应有下一关按钮");
+
+            button.onClick.Invoke();
+            yield return new WaitForSecondsRealtime(1.5f);
+
+            Assert.AreEqual(1, SampleGame.State.levelIndex);
+            Assert.AreEqual("第二关", Object.FindFirstObjectByType<LevelMarker>().levelName);
         }
     }
 }

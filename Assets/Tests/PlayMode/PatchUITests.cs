@@ -1,0 +1,188 @@
+using System.Collections;
+using Main.UI;
+using NUnit.Framework;
+using TMPro;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace PlayModeTests
+{
+    /// <summary>热更流程界面（PatchUI）的显示/隐藏、步骤文本、进度与重试按钮行为。</summary>
+    public class PatchUITests
+    {
+        private GameObject _host;
+        private PatchUI _ui;
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            _host = new GameObject("[PatchUITestHost]");
+            _ui = PatchUI.Create(_host.transform);
+            yield return null;
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            if (_host != null)
+            {
+                Object.Destroy(_host);
+            }
+
+            yield return null;
+        }
+
+        [Test]
+        public void Create_BuildsHierarchy()
+        {
+            Assert.NotNull(_ui.GetComponentInChildren<Canvas>());
+            Assert.NotNull(_ui.GetComponentInChildren<CanvasScaler>());
+            Assert.NotNull(_ui.GetComponentInChildren<GraphicRaycaster>());
+        }
+
+        [Test]
+        public void SetStep_UpdatesStatusText()
+        {
+            _ui.SetStep("正在获取游戏清单…");
+
+            var status = FindText("Status");
+            Assert.NotNull(status);
+            Assert.AreEqual("正在获取游戏清单…", status.text);
+        }
+
+        [Test]
+        public void SetProgress_UpdatesTargetAndPercent()
+        {
+            _ui.SetProgress(0.5f);
+
+            // Update 里用 MoveTowards 追目标，跑几帧后百分比应接近 50%
+            for (var i = 0; i < 60; i++)
+            {
+                _ui.SendMessage("Update", SendMessageOptions.DontRequireReceiver);
+            }
+
+            var percent = FindText("Percent");
+            Assert.NotNull(percent);
+            Assert.AreEqual("50%", percent.text);
+        }
+
+        [Test]
+        public void SetProgress_ClampsOutOfRange()
+        {
+            _ui.SetProgress(2f);
+            for (var i = 0; i < 120; i++)
+            {
+                _ui.SendMessage("Update", SendMessageOptions.DontRequireReceiver);
+            }
+
+            Assert.AreEqual("100%", FindText("Percent").text);
+        }
+
+        [Test]
+        public void SetIndeterminate_ShowsWaitText()
+        {
+            _ui.SetIndeterminate();
+            _ui.SendMessage("Update", SendMessageOptions.DontRequireReceiver);
+
+            Assert.AreEqual("请稍候…", FindText("Percent").text);
+        }
+
+        [Test]
+        public void SetVersions_ShowsAppAndHotVersion()
+        {
+            _ui.SetVersions("1.2.0", "20261030");
+
+            Assert.AreEqual("App 1.2.0  |  热更 20261030", FindText("Version").text);
+        }
+
+        [Test]
+        public void SetVersions_NullHot_ShowsBuiltin()
+        {
+            _ui.SetVersions("1.2.0", null);
+
+            Assert.AreEqual("App 1.2.0  |  热更 内置", FindText("Version").text);
+        }
+
+        [Test]
+        public void ShowRetry_ShowsMessageAndButton_InvokesCallback()
+        {
+            var clicked = 0;
+            _ui.ShowRetry("出错了", () => clicked++);
+
+            Assert.AreEqual("出错了", FindText("Status").text);
+            var button = FindButton("RetryButton");
+            Assert.NotNull(button);
+            Assert.IsTrue(button.gameObject.activeSelf);
+
+            button.onClick.Invoke();
+            Assert.AreEqual(1, clicked, "点重试应回调 onRetry");
+        }
+
+        [Test]
+        public void ShowRetry_NullMessage_KeepsCurrentStatus()
+        {
+            _ui.SetStep("正在下载…");
+
+            _ui.ShowRetry(null, () => { });
+
+            Assert.AreEqual("正在下载…", FindText("Status").text, "message 为 null 时保留当前文本");
+        }
+
+        [Test]
+        public void ShowRetry_NullCallback_HidesButton()
+        {
+            _ui.ShowRetry("强制更新", null);
+
+            var button = FindButton("RetryButton");
+            Assert.IsFalse(button.gameObject.activeSelf, "不可重试时按钮应隐藏");
+        }
+
+        [Test]
+        public void ShowBlocking_IsRetryWithoutButton()
+        {
+            _ui.ShowBlocking("请更新 App");
+
+            Assert.AreEqual("请更新 App", FindText("Status").text);
+            Assert.IsFalse(FindButton("RetryButton").gameObject.activeSelf);
+        }
+
+        [Test]
+        public void Hide_ThenShow_TogglesGameObject()
+        {
+            _ui.Hide();
+            Assert.IsFalse(_ui.gameObject.activeSelf);
+
+            _ui.Show();
+            Assert.IsTrue(_ui.gameObject.activeSelf);
+        }
+
+        // ── 辅助 ──────────────────────────────────────────────────
+
+        private TextMeshProUGUI FindText(string name)
+        {
+            foreach (var t in _ui.GetComponentsInChildren<TextMeshProUGUI>(true))
+            {
+                if (t.name == name)
+                {
+                    return t;
+                }
+            }
+
+            return null;
+        }
+
+        private Button FindButton(string name)
+        {
+            foreach (var b in _ui.GetComponentsInChildren<Button>(true))
+            {
+                if (b.name == name)
+                {
+                    return b;
+                }
+            }
+
+            return null;
+        }
+    }
+}

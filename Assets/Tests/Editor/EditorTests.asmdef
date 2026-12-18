@@ -6,7 +6,8 @@
         "Main",
         "HotUpdate",
         "UnityEngine.TestRunner",
-        "UnityEditor.TestRunner"
+        "UnityEditor.TestRunner",
+        "Editor"
     ],
     "includePlatforms": [
         "Editor"

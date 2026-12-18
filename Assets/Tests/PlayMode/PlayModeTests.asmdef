@@ -4,7 +4,10 @@
     "references": [
         "HotUpdate",
         "UnityEngine.TestRunner",
-        "UnityEditor.TestRunner"
+        "UnityEditor.TestRunner",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI",
+        "Main"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

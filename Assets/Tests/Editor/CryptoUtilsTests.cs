@@ -33,6 +33,48 @@ namespace EditorTests
         }
 
         [Test]
+        public void MD5_UnicodeString_KnownValue()
+        {
+            // 中文按 UTF-8 编码后求 MD5，与 MD5Bytes(UTF8 bytes) 一致
+            var text = "热更测试";
+            Assert.AreEqual(CryptoUtils.MD5Bytes(Encoding.UTF8.GetBytes(text)), CryptoUtils.MD5(text));
+            Assert.AreEqual(32, CryptoUtils.MD5(text).Length);
+        }
+
+        [Test]
+        public void MD5Bytes_HexIsLowercaseAnd32Chars()
+        {
+            var md5 = CryptoUtils.MD5Bytes(new byte[] { 0xAB, 0xCD, 0xEF });
+
+            Assert.AreEqual(32, md5.Length);
+            Assert.AreEqual(md5.ToLowerInvariant(), md5, "应为小写 hex");
+        }
+
+        [Test]
+        public void MD5File_MissingFile_Throws()
+        {
+            var path = Path.Combine(Path.GetTempPath(), $"no_such_file_{Path.GetRandomFileName()}");
+            var ex = Assert.Throws<System.Exception>(() => CryptoUtils.MD5File(path));
+            StringAssert.Contains("MD5File() fail", ex.Message);
+        }
+
+        [Test]
+        public void EncodeBase64_RoundTripsWithDecode()
+        {
+            var text = "hello 热更 123";
+            var encoded = CryptoUtils.EncodeBase64(text);
+
+            Assert.AreNotEqual(text, encoded);
+            Assert.AreEqual(text, CryptoUtils.DecodeBase64(encoded));
+        }
+
+        [Test]
+        public void DecodeBase64_Invalid_Throws()
+        {
+            Assert.Throws<System.FormatException>(() => CryptoUtils.DecodeBase64("!!!not base64!!!"));
+        }
+
+        [Test]
         public void MD5File_MatchesMd5Bytes()
         {
             var path = Path.Combine(Path.GetTempPath(), $"hybridclr_md5_test_{Path.GetRandomFileName()}");

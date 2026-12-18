@@ -1,0 +1,169 @@
+using System.Collections;
+using Main.Games;
+using Main.UI;
+using NUnit.Framework;
+using TMPro;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace PlayModeTests
+{
+    /// <summary>游戏大厅（GameHallUI）：按注册表逐行生成按钮、状态文案正确、点击回调带对游戏。</summary>
+    public class GameHallUITests
+    {
+        private GameObject _host;
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            if (_host != null)
+            {
+                Object.Destroy(_host);
+            }
+
+            yield return null;
+        }
+
+        private GameHallUI CreateHall(GameRegistry registry, GameRegistry builtin, System.Action<GameInfo> onEnter)
+        {
+            _host = new GameObject("[GameHallTestHost]");
+            return GameHallUI.Create(_host.transform, registry, builtin, onEnter);
+        }
+
+        private static GameInfo MakeGame(string id, string name, string version) => new GameInfo
+        {
+            id = id,
+            name = name,
+            version = version,
+        };
+
+        [Test]
+        public void Create_BuildsRowPerGame()
+        {
+            var registry = new GameRegistry
+            {
+                version = "20261030",
+                games =
+                {
+                    MakeGame("a", "游戏 A", "1"),
+                    MakeGame("b", "游戏 B", "1"),
+                    MakeGame("c", "游戏 C", "1"),
+                },
+            };
+
+            var hall = CreateHall(registry, null, null);
+
+            var buttons = hall.GetComponentsInChildren<Button>(true);
+            Assert.AreEqual(3, buttons.Length, "每个游戏应生成一个按钮");
+            Assert.NotNull(hall.transform.Find("HallCanvas/Panel/Game_a"));
+            Assert.NotNull(hall.transform.Find("HallCanvas/Panel/Game_b"));
+            Assert.NotNull(hall.transform.Find("HallCanvas/Panel/Game_c"));
+        }
+
+        [Test]
+        public void Create_ShowsRegistryVersionAndCount()
+        {
+            var registry = new GameRegistry
+            {
+                version = "20261030",
+                games = { MakeGame("a", "游戏 A", "1"), MakeGame("b", "游戏 B", "1") },
+            };
+
+            var hall = CreateHall(registry, null, null);
+
+            var versionText = hall.GetComponentInChildren<TextMeshProUGUI>(true);
+            var texts = hall.GetComponentsInChildren<TextMeshProUGUI>(true);
+            var found = false;
+            foreach (var t in texts)
+            {
+                if (t.text.Contains("20261030") && t.text.Contains("2 个游戏"))
+                {
+                    found = true;
+                    break;
+                }
+            }
+
+            Assert.IsTrue(found, $"底部应显示清单版本与游戏数；实际文本: {string.Join(" | ", System.Array.ConvertAll(texts, t => t.text))}");
+        }
+
+        [Test]
+        public void ButtonLabel_ShowsStateByLocalVersion()
+        {
+            var registry = new GameRegistry
+            {
+                version = "1",
+                games =
+                {
+                    MakeGame("a", "待下载游戏", "1"),
+                    MakeGame("b", "可更新游戏", "2"),
+                    MakeGame("c", "已就绪游戏", "3"),
+                },
+            };
+
+            var builtin = new GameRegistry
+            {
+                games = { MakeGame("b", "可更新游戏", "1"), MakeGame("c", "已就绪游戏", "3") },
+            };
+
+            var hall = CreateHall(registry, builtin, null);
+
+            Assert.AreEqual("待下载游戏    待下载", FindLabel(hall, "Game_a"));
+            Assert.AreEqual("可更新游戏    可更新", FindLabel(hall, "Game_b"));
+            Assert.AreEqual("已就绪游戏    已就绪", FindLabel(hall, "Game_c"));
+        }
+
+        [Test]
+        public void ClickButton_InvokesOnEnterWithGame()
+        {
+            var registry = new GameRegistry
+            {
+                version = "1",
+                games = { MakeGame("a", "游戏 A", "1"), MakeGame("b", "游戏 B", "1") },
+            };
+
+            GameInfo entered = null;
+            var hall = CreateHall(registry, null, g => entered = g);
+
+            hall.transform.Find("HallCanvas/Panel/Game_b").GetComponent<Button>().onClick.Invoke();
+
+            Assert.NotNull(entered);
+            Assert.AreEqual("b", entered.id, "应回调被点击的那个游戏");
+        }
+
+        [Test]
+        public void Hide_DeactivatesHall()
+        {
+            var registry = new GameRegistry { version = "1", games = { MakeGame("a", "A", "1") } };
+            var hall = CreateHall(registry, null, null);
+
+            hall.Hide();
+
+            Assert.IsFalse(hall.gameObject.activeSelf);
+        }
+
+        [Test]
+        public void Create_EmptyRegistry_StillBuilds()
+        {
+            var hall = CreateHall(new GameRegistry { version = "1" }, null, null);
+
+            Assert.AreEqual(0, hall.GetComponentsInChildren<Button>(true).Length);
+            Assert.NotNull(hall.GetComponentInChildren<Canvas>());
+        }
+
+        private static string FindLabel(GameHallUI hall, string buttonName)
+        {
+            var button = hall.transform.Find($"HallCanvas/Panel/{buttonName}");
+            Assert.NotNull(button, $"找不到按钮 {buttonName}");
+            foreach (var t in button.GetComponentsInChildren<TextMeshProUGUI>(true))
+            {
+                if (t.name == "Label")
+                {
+                    return t.text;
+                }
+            }
+
+            return null;
+        }
+    }
+}

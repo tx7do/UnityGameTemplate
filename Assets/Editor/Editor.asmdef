@@ -1,0 +1,31 @@
+{
+    "name": "Editor",
+    "rootNamespace": "EditorTools",
+    "references": [
+        "Common",
+        "Main",
+        "HotUpdate",
+        "AddressablesCrypto.Runtime",
+        "AddressablesCrypto.Editor",
+        "Unity.Addressables",
+        "Unity.Addressables.Editor",
+        "Unity.ResourceManager",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro",
+        "HybridCLR.Editor",
+        "HybridCLR.Runtime",
+        "Obfuz.Editor",
+        "Obfuz.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

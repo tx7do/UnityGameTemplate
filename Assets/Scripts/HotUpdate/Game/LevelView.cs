@@ -48,25 +48,20 @@ namespace HotUpdate.Game
             _instance.RefreshScore(SampleGame.State.score);
         }
 
-        private void OnEnable()
+        // 订阅放在 Awake/OnDestroy：GameObject 上 AddComponent 会先跑 Awake，
+        // 此时 OnEnable 还没跑；若把订阅放 OnEnable，Ensure() 里紧接着的 RefreshScore
+        // 之外的事件会收不到。用 Awake/OnDestroy 保证「组件活着 = 订阅着」。
+        private void Awake()
         {
             EventBus.Subscribe<SampleEvents.ScoreChanged>(OnScoreChanged);
             SceneManager.sceneLoaded += OnSceneLoaded;
-        }
-
-        private void OnDisable()
-        {
-            EventBus.Unsubscribe<SampleEvents.ScoreChanged>(OnScoreChanged);
-            SceneManager.sceneLoaded -= OnSceneLoaded;
-        }
-
-        private void Awake()
-        {
             Build();
         }
 
         private void OnDestroy()
         {
+            EventBus.Unsubscribe<SampleEvents.ScoreChanged>(OnScoreChanged);
+            SceneManager.sceneLoaded -= OnSceneLoaded;
             if (_instance == this)
             {
                 _instance = null;
