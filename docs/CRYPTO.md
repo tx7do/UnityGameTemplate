@@ -39,7 +39,7 @@
 | `UseRegistryKey` | 启用随 `games.json` 下发的密钥，见「密钥来源」 |
 | `UseServerKey` | 启用登录接口下发的密钥，见「密钥来源」 |
 | `RotateKeyByVersion` | 按版本轮换密钥，一次泄露不毁全部 |
-| `StripHeader` | 去掉自描述头，文件只留 5 字节魔数 |
+| `StripHeader` | 去掉自描述头，文件只留 9 字节（魔数+算法+salt） |
 | `DetectDebugger` | 反调试检测（检测到打日志） |
 | `AbortOnDebugger` | 检测到调试器时中断加载 |
 | `QuietLogs` | 发布版静默日志（不泄露路径与内部结构） |
@@ -166,11 +166,16 @@ CryptoKeyFetcher.SetKeyFromLogin(loginResponse.cryptoKey, accountId);
 | 格式 | 魔数 | 头长 | 内容 |
 |---|---|---|---|
 | 自描述（默认） | `ACR1` | 32 字节 | 魔数 + 算法 + salt + 长度 + 垃圾填充 |
-| 紧凑（`StripHeader`） | `ACR2` | 5 字节 | 魔数 + 算法，其余全靠约定 |
+| 紧凑（`StripHeader`） | `ACR2` | 9 字节 | 魔数 + 算法 + salt |
 
-开启 `StripHeader` 后，文件里**没有任何可利用的元数据**——攻击者拿到密文，
+开启 `StripHeader` 后，文件里**没有长度等可利用的元数据**——攻击者拿到密文，
 连「原文多长、用什么算法」都要自己试。代价是运行期不能再用长度做完整性校验，
 换算法要全量重打。日常用默认的自描述格式即可。
+
+**紧凑格式也保留了 salt**，而且每文件随机。salt 不能省：
+流密码的密钥流只取决于密钥与偏移，同一密钥下所有文件若同 salt，
+就都从同一个偏移开始 → 密钥流完全一样。两份密文异或即可消掉密钥流，
+还原明文差异（流密码复用）。
 
 ## 混淆
 

@@ -100,7 +100,7 @@ namespace AddressablesCrypto.Editor
                     failures++;
                 }
 
-                // 紧凑头只有 5 字节，且不应包含长度字段
+                // 紧凑头 9 字节（魔数 4 + 算法 1 + salt 4），不应包含长度字段
                 if (CryptoFileFormat.HeaderSizeOf(packed) != CryptoFileFormat.CompactHeaderSize)
                 {
                     Debug.LogError("[KeySrc] 紧凑格式头部长度识别错误");
@@ -114,7 +114,16 @@ namespace AddressablesCrypto.Editor
                     failures++;
                 }
 
-                Debug.Log($"[KeySrc] 紧凑格式 OK（{packed.Length} 字节，头仅 {CryptoFileFormat.CompactHeaderSize} 字节）");
+                // 同一明文同密钥两次加密必须得到不同密文（salt 每文件随机）——
+                // 否则同密钥下所有文件密钥流完全一样（流密码复用，异或两份密文即得明文差异）
+                var packed2 = CryptoFileFormat.EncryptCompact(plain, key, provider);
+                if (packed2.SequenceEqual(packed))
+                {
+                    Debug.LogError("[KeySrc] 紧凑格式两次加密结果相同（salt 没随机）");
+                    failures++;
+                }
+
+                Debug.Log($"[KeySrc] 紧凑格式 OK（{packed.Length} 字节，头仅 {CryptoFileFormat.CompactHeaderSize} 字节，salt 随机）");
             }
 
             // ── 4. 两种格式共存：自描述格式仍可正常解析 ───────────

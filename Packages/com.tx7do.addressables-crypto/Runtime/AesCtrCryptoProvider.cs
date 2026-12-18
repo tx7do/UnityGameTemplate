@@ -95,16 +95,28 @@ namespace AddressablesCrypto
         //
         // 按 key 存多份而不是只存最后一份：多密钥场景（轮换、切账号）
         // 下只缓存一份会来回失效，每次都要重算。
+        //
+        // 但缓存不能无限长：多游戏 + 版本轮换下只增不减，且缓存里那份
+        // AES 密钥是明文材料，永远不擦。所以加 LRU 上限，淘汰时擦掉。
+        //
+        // 键用密钥的 SHA-256 而不是 base64：base64 字符串不可清零，
+        // 等于把密钥的编码长期留在堆上；SHA-256 是定长摘要，不泄露密钥本身。
+        private const int MaxCacheEntries = 8;
+
         private static readonly System.Collections.Generic.Dictionary<string, byte[]> DerivedCache =
             new System.Collections.Generic.Dictionary<string, byte[]>();
+
+        private static readonly System.Collections.Generic.List<string> CacheOrder =
+            new System.Collections.Generic.List<string>();
 
         /// <summary>派生 32 字节 AES 密钥。同样的 key 字节必然得到同样的结果。</summary>
         /// <returns>副本，调用方用完应 Array.Clear</returns>
         private static byte[] DeriveKey(byte[] key)
         {
-            var cacheKey = Convert.ToBase64String(key);
+            var cacheKey = Convert.ToBase64String(Sha256(key));
             if (DerivedCache.TryGetValue(cacheKey, out var cached))
             {
+                Touch(cacheKey);
                 return (byte[])cached.Clone();
             }
 
@@ -116,7 +128,40 @@ namespace AddressablesCrypto
             var derived = kdf.GetBytes(KeySize);
 
             DerivedCache[cacheKey] = (byte[])derived.Clone();
+            CacheOrder.Add(cacheKey);
+            TrimCache();
+
             return derived;
+        }
+
+        /// <summary>标记最近使用（LRU 的“新”端）。</summary>
+        private static void Touch(string cacheKey)
+        {
+            CacheOrder.Remove(cacheKey);
+            CacheOrder.Add(cacheKey);
+        }
+
+        /// <summary>超过上限时淘汰最久未用的，淘汰前先擦掉那份 AES 密钥。</summary>
+        private static void TrimCache()
+        {
+            while (CacheOrder.Count > MaxCacheEntries)
+            {
+                var oldest = CacheOrder[0];
+                CacheOrder.RemoveAt(0);
+
+                if (DerivedCache.TryGetValue(oldest, out var stale))
+                {
+                    Array.Clear(stale, 0, stale.Length);
+                    DerivedCache.Remove(oldest);
+                }
+            }
+        }
+
+        /// <summary>密钥的 SHA-256 摘要，用作缓存键。</summary>
+        private static byte[] Sha256(byte[] input)
+        {
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            return sha.ComputeHash(input);
         }
 
         /// <summary>计数器块：前 8 字节为块序号（大端），后 8 字节为固定 nonce 前缀。</summary>

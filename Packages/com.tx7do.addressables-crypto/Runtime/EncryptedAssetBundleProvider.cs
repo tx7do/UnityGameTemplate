@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Text;
 using UnityEngine;
-using UnityEngine.Networking;
 using UnityEngine.ResourceManagement.ResourceProviders;
 
 namespace AddressablesCrypto
@@ -105,22 +104,22 @@ namespace AddressablesCrypto
                 Directory.CreateDirectory(dir);
             }
 
-            var request = UnityWebRequest.Get(url);
-            request.SendWebRequest();
-
-            while (!request.isDone)
-            {
-                // 同步等待：Provide 本身就在工作线程，不阻塞主线程
-            }
+            // 用 HttpClient 而不是 UnityWebRequest：
+            //
+            // Provide 在工作线程上执行，而 UnityWebRequest 的 isDone 要主线程推进。
+            // 在工作线程里死等一个需要主线程推进的请求 → 可能死锁。
+            //
+            // HttpClient 自带线程，完成不依赖主线程，在工作线程里同步等是安全的。
+            var request = HttpClient.GetAsync(url).GetAwaiter().GetResult();
 
             try
             {
-                if (request.result != UnityWebRequest.Result.Success)
+                if (!request.IsSuccessStatusCode)
                 {
-                    throw new Exception($"下载失败 {url}: {request.error}");
+                    throw new Exception($"下载失败 {url}: HTTP {(int)request.StatusCode}");
                 }
 
-                var bytes = request.downloadHandler.data;
+                var bytes = request.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
                 File.WriteAllBytes(cachePath, bytes);
                 return bytes;
             }
@@ -129,6 +128,14 @@ namespace AddressablesCrypto
                 request.Dispose();
             }
         }
+
+        // HttpClient 是线程安全的，多个 Bundle 并行加载时共用一份即可。
+        // UseProxy=false：不走系统代理，避免本地测试被 Clash 等代理劫持 localhost。
+        private static readonly System.Net.Http.HttpClient HttpClient =
+            new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler { UseProxy = false })
+            {
+                Timeout = TimeSpan.FromSeconds(30)
+            };
 
         // ── 工具 ──────────────────────────────────────────────────
 

@@ -16,15 +16,20 @@ namespace AddressablesCrypto
     ///   [13..]   随机垃圾填充，补到 HeaderSize 为止
     ///   [HeaderSize..] 密文
     ///
-    /// <b>紧凑（"ACR2"）</b>——只留 5 字节魔数+算法标识，其余全靠约定：
+    /// <b>紧凑（"ACR2"）</b>——头部 9 字节，只留魔数+算法标识+salt：
     ///   [0..3]   魔数 "ACR2"
     ///   [4]      算法标识
-    ///   [5..]    密文（整段，含文件头）
+    ///   [5..8]   fileSalt（int32 LE，每文件随机）
+    ///   [9..]    密文（整段，含文件头）
     ///
-    /// 紧凑格式省掉了 salt 与长度：salt 固定为 0，长度用「总长 - 头长」，
-    /// 都不需要写进文件。代价是运行期不能再用长度做完整性校验，且换算法要重打全部文件。
-    /// 好处是文件里**没有任何可利用的元数据**——攻击者拿到密文，
+    /// 紧凑格式省掉了长度：长度用「总长 - 头长」，不需要写进文件。
+    /// 代价是运行期不能再用长度做完整性校验，且换算法要重打全部文件。
+    /// 好处是文件里**没有长度等可利用的元数据**——攻击者拿到密文，
     /// 连「原文多长、用什么算法」都要自己试。
+    ///
+    /// **salt 不能省**：流密码的密钥流只取决于密钥与偏移，同一密钥下
+    /// 所有文件若同 salt，就都从同一个偏移开始 → 密钥流完全一样。
+    /// 两份密文异或即可消掉密钥流，还原明文差异（流密码复用）。
     ///
     /// 头部保持明文（只解正文），因此解密后的字节流与原始文件完全一致。
     /// </summary>
@@ -33,8 +38,8 @@ namespace AddressablesCrypto
         /// <summary>自描述头部长度。必须 16 字节对齐。</summary>
         public const int HeaderSize = 32;
 
-        /// <summary>紧凑格式的头部长度（魔数 4 + 算法 1）。</summary>
-        public const int CompactHeaderSize = 5;
+        /// <summary>紧凑格式的头部长度（魔数 4 + 算法 1 + salt 4）。</summary>
+        public const int CompactHeaderSize = 9;
 
         private const int SaltOffset = 5;
 
@@ -92,22 +97,23 @@ namespace AddressablesCrypto
         }
 
         /// <summary>
-        /// 加密为紧凑格式：没有 salt、没有长度，只剩魔数与算法标识。
-        /// salt 由明文哈希派生，所以同一内容每次加密结果相同（可复现构建）。
+        /// 加密为紧凑格式：没有长度，只剩魔数、算法标识与 salt。
         /// </summary>
         public static byte[] EncryptCompact(byte[] plain, byte[] key, ICryptoProvider provider)
         {
+            // 每文件随机 salt：不能固定为 0，否则同密钥下所有文件
+            // 密钥流完全一样（流密码复用，两份密文异或即得明文差异）
+            var fileSalt = NewSalt();
+
             var total = CompactHeaderSize + plain.Length;
             var buffer = new byte[total];
 
             CompactMagic.CopyTo(buffer, 0);
             buffer[4] = provider.AlgorithmId;
+            WriteInt(buffer, SaltOffset, fileSalt);
             Buffer.BlockCopy(plain, 0, buffer, CompactHeaderSize, plain.Length);
 
-            // 紧凑格式不写 salt：解密方拿不到明文，算不出哈希，
-            // 所以这里固定用 0，靠密钥本身区分文件（同一密钥下所有文件同 salt，
-            // 但偏移量从 CompactHeaderSize 开始且内容不同，密钥流不会重合）。
-            var mixed = MixKey(key, 0);
+            var mixed = MixKey(key, fileSalt);
             try
             {
                 provider.Transform(buffer, CompactHeaderSize, plain.Length, CompactHeaderSize, mixed);
@@ -118,6 +124,18 @@ namespace AddressablesCrypto
             }
 
             return buffer;
+        }
+
+        /// <summary>每文件随机 salt（加密随机源，不依赖种子，避免可预测）。</summary>
+        public static int NewSalt()
+        {
+            var bytes = new byte[4];
+            using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create())
+            {
+                rng.GetBytes(bytes);
+            }
+
+            return ReadInt(bytes, 0);
         }
 
         // ── 解密 ──────────────────────────────────────────────────
@@ -209,9 +227,9 @@ namespace AddressablesCrypto
 
             if (compact)
             {
-                // 紧凑格式不写 salt 与长度：长度就是剩余字节，salt 由解密方现算
+                // 紧凑格式不写长度：长度就是剩余字节；salt 与自描述格式同一位置
+                fileSalt = ReadInt(buffer, SaltOffset);
                 plainLength = length - CompactHeaderSize;
-                fileSalt = 0;
                 return plainLength > 0;
             }
 

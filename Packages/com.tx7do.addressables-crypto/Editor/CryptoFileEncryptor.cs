@@ -30,14 +30,16 @@ namespace AddressablesCrypto.Editor
                 return false;
             }
 
-            // StripHeader 开启时用紧凑格式（不写 salt / 长度），否则用自描述格式
+            // StripHeader 开启时用紧凑格式（不写长度，但保留 salt），否则用自描述格式
             if (CryptoSettings.Instance != null && CryptoSettings.Instance.StripHeader)
             {
                 File.WriteAllBytes(path, CryptoFileFormat.EncryptCompact(bytes, key, provider));
             }
             else
             {
-                var salt = new System.Random(path.GetHashCode() ^ Environment.TickCount).Next();
+                // salt 用加密随机源：path.GetHashCode() ^ TickCount 可预测，
+                // 同一秒内打包的同路径文件会拿到相同 salt
+                var salt = CryptoFileFormat.NewSalt();
                 File.WriteAllBytes(path, CryptoFileFormat.Encrypt(bytes, key, provider, salt));
             }
 
