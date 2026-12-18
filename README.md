@@ -33,7 +33,9 @@ python tools/new_game.py mygame "我的游戏"   # 或 Unity 菜单 Game/新建�
 | 场景内容探针（验证热更闭环，可删） | `Assets/Scripts/HotUpdate/Game/SceneProbe.cs`、`SmokeProbe.cs` |
 | 新建游戏脚手架 | `tools/new_game.py`、菜单 `Game/新建游戏…` |
 | 资源/源码加密（默认关闭） | `Packages/com.tx7do.addressables-crypto/`，见 [docs/CRYPTO.md](docs/CRYPTO.md) |
-| 热更 DLL 混淆（默认关闭） | 同上，`ObfuscateHotUpdateDlls` 勾选后接 Obfuz |
+| 热更 DLL 混淆（默认关闭） | 同上，`ObfuscateHotUpdateDlls` 勾选后接 Obfuz，含字符串加密 |
+| 密钥三级下发（Server → Registry → Embedded） | 同上，「密钥来源」一节 |
+| 入口名保护（清单存混淆名） | 同上，「入口名保护」一节 |
 | 出包 / 存档目录 / 日志目录 | 菜单 `Game/…` |
 
 容器、热更、版本门禁、离线兜底、失败重试这些底层机制已经写好并测过，
@@ -75,6 +77,7 @@ label `games/<gameId>`。不用手点。
 - [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) — 环境准备、第一份可玩内容、出包
 - [docs/GAME_DEV.md](docs/GAME_DEV.md) — 写玩法时的约定与坑（场景、资源、程序集）
 - [docs/HOTUPDATE_GUIDE.md](docs/HOTUPDATE_GUIDE.md) — 热更机制、打包链路、部署与排错
+- [docs/CRYPTO.md](docs/CRYPTO.md) — 资源与热更 DLL 加密、混淆、密钥下发、入口名保护
 
 ## 注意事项
 
@@ -82,3 +85,5 @@ label `games/<gameId>`。不用手点。
 - 热更 MonoBehaviour 不能挂在**主包**资源上（脚本会丢），要么放 Addressables，要么用主包占位组件转发
 - 公共层（`Games/Shared`）会话内只加载一次，改了它要重启客户端
 - 上线前把 `Game/打开部署配置` 里的 `serverBaseUrl` 换成正式 CDN
+- 开了加密/混淆后，`games.json` 必须与热更 DLL **同批产出**（入口名与 DLL 内容一一对应），别单独替换其中一个
+- 密钥不入库：`CryptoSettings.asset` 与 `symbol-mapping.xml` 都已 gitignore，见 `docs/CRYPTO.md`

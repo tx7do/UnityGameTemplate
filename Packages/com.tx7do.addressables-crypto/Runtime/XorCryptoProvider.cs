@@ -23,26 +23,40 @@ namespace AddressablesCrypto
                 return;
             }
 
-            // 用偏移量混入密钥流，避免整段同钥流。
-            // 注意：种子只用 streamOffset，不能掺 key.Length ——
-            // 加密用的密钥（已混 salt）比解密用的长，掺长度会两边种子不一致。
-            var k = unchecked((ulong)streamOffset * 0x9E3779B97F4A7C15UL + 0x9E3779B9UL);
             var keyLen = key.Length;
 
             for (var i = 0; i < count; i++)
             {
-                // xorshift64 推进，每 8 字节重新播种，保证不同偏移密钥流不同
-                if ((i & 7) == 0)
-                {
-                    k ^= k >> 12;
-                    k ^= k << 25;
-                    k ^= k >> 27;
-                    k *= 0x2545F4914F6CDD1DUL;
-                }
-
                 var keyByte = key[(int)((streamOffset + i) % keyLen)];
-                buffer[offset + i] ^= (byte)(keyByte ^ (byte)(k >> 32));
+                buffer[offset + i] ^= (byte)(keyByte ^ PositionByte(streamOffset + i));
             }
+        }
+
+        /// <summary>
+        /// 位置序列：只依赖偏移，与密钥无关。
+        ///
+        /// **注意这是可公开的** —— 攻击者不需要知道密钥就能算出它。
+        /// 所以异或的强度全压在「key 循环」那部分上：拿到一小段已知明文，
+        /// 剥掉位置序列就能反推出 key 循环，进而解出全文。
+        /// 这正是异或不如 AES-CTR 的地方（AES 的密钥流由 AES 产生，推不出下一块）。
+        /// </summary>
+        public static byte PositionByte(long streamOffset)
+        {
+            // 种子只用 streamOffset，不能掺 key.Length ——
+            // 加密用的密钥（已混 salt）比解密用的长，掺长度会两边种子不一致。
+            var k = unchecked((ulong)streamOffset * 0x9E3779B97F4A7C15UL + 0x9E3779B9UL);
+
+            // 从偏移 0 累计推进：每 8 字节推进一次（与原先的逐字节循环等价）
+            var steps = streamOffset / 8;
+            for (long s = 0; s <= steps; s++)
+            {
+                k ^= k >> 12;
+                k ^= k << 25;
+                k ^= k >> 27;
+                k *= 0x2545F4914F6CDD1DUL;
+            }
+
+            return (byte)(k >> 32);
         }
     }
 }

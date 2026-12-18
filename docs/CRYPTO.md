@@ -7,11 +7,26 @@
 
 ## 快速开始
 
+### 最小可用（加密 + 混淆）
+
 1. 菜单 `AddressablesCrypto/1. 创建/选中 CryptoSettings`
 2. 在 Inspector（或 `AddressablesCrypto/打开设置面板`）里勾上 `EnableEncryption`，点「随机」生成密钥
 3. 点「挂载到所有 Group」
 4. Addressables Settings → `Build and Play Mode Scripts` 里添加 `Encrypted Build Script` 并设为 Active
-5. 走原来的 `HotUpdate/1. Build HotUpdate Package`
+5. 勾上 `ObfuscateHotUpdateDlls`（想混淆热更 DLL 就勾，首次会装 Obfuz）
+6. 走原来的 `HotUpdate/1. Build HotUpdate Package`
+
+> 勾上 `ObfuscateHotUpdateDlls` 后，入口名也会参与混淆，
+> 打包工具会把混淆名写进 `games.json` —— 别手改那份产物，见「入口名保护」。
+
+### 再加一档密钥（按需）
+
+- **随清单下发**：勾 `UseRegistryKey`。密钥由打包工具写进 `games.json` 的 `cryptoKey`，客户端自动应用。
+- **服务端下发**：勾 `UseServerKey`，服务器放一个 `crypto.key`（或走登录接口注入）。
+  见「密钥来源」里的两条接入路。
+- **按版本轮换**：勾 `RotateKeyByVersion`。一次泄露只影响那个版本。
+
+两档都开时按 `Server → Registry → Embedded` 顺序回落，弱的自动兜底。
 
 ## 配置项
 
@@ -36,8 +51,12 @@
 默认 `AesCtrCryptoProvider`：AES-256-CTR，密钥经 PBKDF2-HMAC-SHA256 派生，每个文件带随机 salt。
 
 > 两者都是流式密码，已知明文都只能还原被覆盖的那段。差别在密钥流来源：
-> 异或的密钥流是密钥本身循环，**密钥一泄露等于全泄**；AES 的密钥流由 AES 生成，密钥不可反推。
+> 异或的密钥流 = `key` 循环 XOR 位置序列（位置序列只依赖偏移，与密钥无关，**攻击者自己就能算**）。
+> 所以拿到一小段已知明文（Bundle 头的固定字节）就能反推出 key 循环，进而解出**全文**。
+> AES-CTR 的密钥流由 AES 逐块生成，已知明文只能拿到那一块的密钥流，推不出下一块。
 > 所以默认用 AES。`XorCryptoProvider` 仍保留，可在 `Algorithm` 里切回去（更省 CPU）。
+>
+> 实测见 `CryptoStrengthTest`：64 字节已知明文下，异或还原 200/200 字节，AES-CTR 还原 64/200。
 
 要更强的强度，实现 `ICryptoProvider` 后在 `Algorithm` 里填类型名即可：
 
@@ -270,19 +289,63 @@ CryptoKeyFetcher.SetKeyFromLogin(loginResponse.cryptoKey, accountId);
 `HotUpdateLoader.ReadAndDecrypt` 在 `Assembly.Load` 前解密，
 已下载的 DLL 与 StreamingAssets 兜底 DLL 走同一条路径。
 
+`HotUpdateLoader.EnsureLoaded` 的完整顺序：
+
+```
+1. GameUpdateManager.VerifyLocal   ← 按 games.json 的 MD5 复验本地文件，不通过拒载
+2. DebuggerDetector.Check          ← 反调试（可选）
+3. 逐个 DLL：ReadAndDecrypt        ← 读密文 → 剥头 → 解密 → 清零临时缓冲
+4. GCHandle.Alloc(bytes, Pinned)   ← 钉住数组拿地址
+5. Assembly.Load                   ← 加载
+6. PeHeaderWiper.Wipe              ← 擦掉数组里的 PE 头
+7. Array.Clear                     ← 清零原数组
+```
+
+第 4–6 步是「擦 PE 头」的实现，见下文。
+
+**构建期顺序**（顺序不能颠倒）：
+
+```
+编译热更 DLL → Obfuz 混淆 → 写 MD5 进 games.json → 加密 DLL
+```
+
+混淆必须早于加密（混淆改变内容），MD5 必须记最终形态（密文）——所以 MD5 在加密前算、
+但记的是加密后的文件，因为加密是原地覆盖。
+
 ## 商业项目建议
 
-密钥最终一定在客户端里，静态写死只能防路人。想提高强度，按投入递增：
+密钥最终一定在客户端里，静态写死只能防路人。按投入递增，本插件已经做到：
 
-1. 密钥改由服务端下发（挂在已有的 `GameUpdateManager` 配置拉取流程上），本地做一次派生
-2. 核心算法下沉到 C++ Native 插件，或上 `Obfuz` 混淆
+1. **算法用 AES-CTR**（默认即是）。异或的密钥流可被已知明文延展，拿到 Bundle 头就能解全文
+2. **密钥服务端下发**（`UseServerKey`），密钥不落盘，换账号密钥就变
+3. **混淆热更 DLL**（`ObfuscateHotUpdateDlls`），含字符串加密
+4. **入口名参与混淆**，清单里不出现真名
+5. **擦 PE 头、密钥即擦**，缩短内存里的明文窗口
+
+再往上就是边际收益了，按需再加：
+
+- 核心算法下沉到 C++ Native 插件（要维护三套平台原生库，模板里刻意没做）
+- 白盒密码（把密钥融进算法里，工程量大、性能差）
 
 ## 自检
 
+全部测试套件（退出码 0 = 通过）：
+
+| 入口 | 验证什么 |
+|---|---|
+| `AddressablesCrypto.Editor.CryptoSmokeTest.Run` | 加解密往返、幂等、明文识别 |
+| `AddressablesCrypto.Editor.CryptoStrengthTest.Run` | AES-CTR 与异或的强度对比 |
+| `AddressablesCrypto.Editor.CryptoE2ETest.Run` | 端到端打包 → 解密 → 加载 |
+| `AddressablesCrypto.Editor.KeySourceTest.Run` | 三级密钥来源与回落 |
+| `AddressablesCrypto.Editor.HardeningTest.Run` | 密钥副本隔离、擦 PE 头、反调试开关、MD5 复验 |
+| `EditorTools.ObfuscateSmokeTest.Run` | 混淆生效、字符串被加密 |
+| `EditorTools.VerifyDllTest.Run` | 混淆+加密的 DLL 能解密回有效 PE 并反射到入口 |
+| `EditorTools.EntryNameTest.Run` | 入口名保护：清单存混淆名、按混淆名反射 |
+
+```bash
+Unity.exe -batchmode -quit -projectPath <工程路径> \
+  -executeMethod AddressablesCrypto.Editor.CryptoSmokeTest.Run
 ```
-Unity.exe -batchmode -quit -projectPath <工程路径> -executeMethod AddressablesCrypto.Editor.CryptoSmokeTest.Run
-```
-验证加解密往返、幂等、明文识别。退出码 0 = 通过。
 
 ## 卸载
 

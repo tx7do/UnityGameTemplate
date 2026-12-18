@@ -165,6 +165,12 @@ HotUpdate / Addressables / 0. Setup Addressables Settings
   （`Assets/Scripts/HotUpdate/` 下的 asmdef 由打包工具自动登记，无需手改）
 - `scene` / `label`：必须与该游戏资源的 Addressable 地址/label 对应
 
+> **这里写的是真名**（`HotUpdate.Game.GameMain` / `Run`）—— 这份是开发者维护的**定义**。
+> 打包后 `ServerOutput/games.json` 里的入口名会变成**混淆名**（如 `$B.$b` / `$F`），
+> 因为开启了混淆时入口类名与方法名也参与改名。别手改打包产物里的入口名，
+> 下次打包会被覆盖回去。
+> 详见 [docs/CRYPTO.md](CRYPTO.md) 的「入口名保护」。
+
 ### 步骤 1：代码热更打包
 
 ```
@@ -463,6 +469,15 @@ Android 额外验证 StreamingAssets 读取路径（AOT 元数据 + 内置 DLL �
 不能——MD5 只保证下载完整性（防传输损坏），不防恶意篡改。正式环境请使用 HTTPS CDN 保证传输安全；
 需要更强保证时，可给 games.json 增加签名字段（对 DLL 内容做 RSA/Ed25519 签名，主包内置公钥校验），
 扩展点在 `GameUpdateManager.DownloadGame` 的 MD5 校验处。
+
+MD5 会在**两处**用到：
+
+- 下载时：`GameUpdateManager.DownloadGame` 校验每个 DLL，不通过就重下
+- 加载前：`HotUpdateLoader.EnsureLoaded` 开头再复验一次本地文件（`GameUpdateManager.VerifyLocal`），
+  不通过就拒载 —— 防的是「下载后到加载前」这段窗口里文件被换掉
+
+注意 MD5 挡的是「随手替换」和「下载损坏」，有心人能连 `games.json` 一起改。
+要真正防篡改，还是得靠签名（上面那段）或加密（见 [docs/CRYPTO.md](CRYPTO.md)）。
 
 ### Q: 热更组件挂不上 / Missing 脚本
 

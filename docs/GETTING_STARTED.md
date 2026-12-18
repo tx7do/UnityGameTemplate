@@ -92,3 +92,12 @@ python tools/new_game.py mygame "我的游戏"
 - [ ] 主包版本号 `1.0.0`，`minAppVersion` 留空
 - [ ] 上传 `HybridCLRData/ServerOutput/` 全部内容到 CDN
 - [ ] 真机装包验证一次（不要只信编辑器）
+
+开了加密/混淆的话，再加这几条（详见 [CRYPTO.md](CRYPTO.md)）：
+
+- [ ] `CryptoSettings.asset` 没有进版本库（密钥不入库），生产密钥另行保管
+- [ ] `games.json` 与热更 DLL 是**同批产出**的（入口名与 DLL 内容一一对应，别单独替换）
+- [ ] 密钥来源想清楚：内嵌 / 随清单 / 服务端下发，强度差很多
+- [ ] 勾上 `QuietLogs`（别让发布版日志泄露路径与内部结构）
+- [ ] `symbol-mapping.xml` 没进版本库
+- [ ] 8 个测试套件全跑过一遍，见 CRYPTO.md 的「自检」
