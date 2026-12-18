@@ -76,7 +76,18 @@ namespace AddressablesCrypto
             }
 
             Buffer.BlockCopy(plain, 0, buffer, HeaderSize, plain.Length);
-            provider.Transform(buffer, HeaderSize, plain.Length, HeaderSize, MixKey(key, fileSalt));
+
+            // 混合密钥含明文密钥，用完即擦
+            var mixed = MixKey(key, fileSalt);
+            try
+            {
+                provider.Transform(buffer, HeaderSize, plain.Length, HeaderSize, mixed);
+            }
+            finally
+            {
+                CryptoRuntime.Clear(mixed);
+            }
+
             return buffer;
         }
 
@@ -96,7 +107,16 @@ namespace AddressablesCrypto
             // 紧凑格式不写 salt：解密方拿不到明文，算不出哈希，
             // 所以这里固定用 0，靠密钥本身区分文件（同一密钥下所有文件同 salt，
             // 但偏移量从 CompactHeaderSize 开始且内容不同，密钥流不会重合）。
-            provider.Transform(buffer, CompactHeaderSize, plain.Length, CompactHeaderSize, MixKey(key, 0));
+            var mixed = MixKey(key, 0);
+            try
+            {
+                provider.Transform(buffer, CompactHeaderSize, plain.Length, CompactHeaderSize, mixed);
+            }
+            finally
+            {
+                CryptoRuntime.Clear(mixed);
+            }
+
             return buffer;
         }
 
@@ -125,7 +145,18 @@ namespace AddressablesCrypto
             provider = used;
 
             var headerSize = HeaderSizeOf(buffer);
-            provider.Transform(buffer, headerSize, plainLength, headerSize, MixKey(key, fileSalt));
+
+            // 混合密钥含明文密钥，用完即擦
+            var mixed = MixKey(key, fileSalt);
+            try
+            {
+                provider.Transform(buffer, headerSize, plainLength, headerSize, mixed);
+            }
+            finally
+            {
+                CryptoRuntime.Clear(mixed);
+            }
+
             return true;
         }
 
