@@ -150,6 +150,25 @@ namespace EditorTools
             EditorUtility.RevealInFinder(dir);
         }
 
+        [MenuItem(MenuRoot + "清空本地存档", priority = 43)]
+        public static void ClearLocalSave()
+        {
+            var dir = Path.Combine(Application.persistentDataPath, "save");
+            if (!Directory.Exists(dir) || Directory.GetFiles(dir).Length == 0)
+            {
+                Debug.Log($"[Save] 存档目录为空: {dir}");
+                return;
+            }
+
+            if (!EditorUtility.DisplayDialog("清空本地存档", $"删除 {dir} 下所有存档？\n（不影响 Addressables 缓存与已下载 DLL）", "清空", "取消"))
+            {
+                return;
+            }
+
+            Directory.Delete(dir, true);
+            Debug.Log($"[Save] 已清空存档: {dir}");
+        }
+
         [MenuItem(MenuRoot + "打开 Player 日志目录", priority = 42)]
         public static void OpenLogDir()
         {
