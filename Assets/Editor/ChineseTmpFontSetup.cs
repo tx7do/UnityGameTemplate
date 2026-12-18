@@ -7,7 +7,7 @@ using UnityEngine.TextCore.LowLevel;
 /// <summary>一次性：从 NotoSansSC-VF.ttf 生成动态 TMP 字体资产，并设为 TMP Settings 默认字体。</summary>
 public static class ChineseTmpFontSetup
 {
-    private const string FontTtf = "Assets/TextMesh Pro/Fonts/NotoSansSC-VF.ttf";
+    private const string FontTtf = "Assets/TextMesh Pro/Fonts/NotoSansSC-Subset.ttf";
     private const string FontAssetPath = "Assets/TextMesh Pro/Resources/Fonts & Materials/NotoSansSC SDF.asset";
     private const string SettingsPath = "Assets/TextMesh Pro/Resources/TMP Settings.asset";
 
@@ -17,8 +17,13 @@ public static class ChineseTmpFontSetup
         var ttf = AssetDatabase.LoadAssetAtPath<Font>(FontTtf);
         if (ttf == null)
         {
-            Debug.LogError("[ChineseTmpFontSetup] 找不到字体: " + FontTtf);
-            return;
+            // 兼容老路径：子集字体不存在时退回全量字体
+            ttf = AssetDatabase.LoadAssetAtPath<Font>("Assets/TextMesh Pro/Fonts/NotoSansSC-VF.ttf");
+            if (ttf == null)
+            {
+                Debug.LogError("[ChineseTmpFontSetup] 找不到字体: " + FontTtf);
+                return;
+            }
         }
 
         var asset = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontAssetPath);

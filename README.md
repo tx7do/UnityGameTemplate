@@ -34,7 +34,7 @@ python tools/new_game.py mygame "我的游戏"   # 或 Unity 菜单 Game/新建�
 | 极简补间（数值/移动/缩放/透明度） | `Assets/Scripts/HotUpdate/Game/Tween.cs` |
 | 关卡切换加载遮罩 | `Assets/Scripts/HotUpdate/Game/LoadingOverlay.cs`（GameFlow 自动调用） |
 | 音量持久化 | `AudioManager.SetVolumes` → SaveSystem |
-| 文本渲染（TMP，内置中文字体 NotoSansSC） | `Assets/TextMesh Pro/`，UI 用 `TextMeshProUGUI` |
+| 文本渲染（TMP，内置中文字体 NotoSansSC 子集，3.6MB） | `Assets/TextMesh Pro/`，UI 用 `TextMeshProUGUI` |
 | 公共层（所有游戏共用的代码） | `Assets/Scripts/HotUpdate/Games/Shared/` |
 | 场景内容探针（验证热更闭环，可删） | `Assets/Scripts/HotUpdate/Game/SceneProbe.cs`、`SmokeProbe.cs` |
 | 新建游戏脚手架 | `tools/new_game.py`、菜单 `Game/新建游戏…` |

@@ -33,8 +33,10 @@ Assets/AddressableAssets/Games/<gameId>/
 
 - 默认字体是 `Assets/TextMesh Pro/Resources/Fonts & Materials/NotoSansSC SDF.asset`（动态字体，**支持中文**，
   首次用到某个字时自动生成字形）。改默认字体：`TMP Settings.asset` 的 `Default Font Asset`。
-- 字体文件 `Assets/TextMesh Pro/Fonts/NotoSansSC-VF.ttf` 是可变字体，想换成其它字体：
-  放进 `Fonts/` → 右键 `Create/TextMeshPro/Font Asset`，再拖到 TMP Settings。
+- 字体文件 `Assets/TextMesh Pro/Fonts/NotoSansSC-Subset.ttf` 是**子集**（GB2312 常用字 7276 个 +
+  常用标点/英文，3.6MB；全量 `NotoSansSC-VF.ttf` 17MB 留在同目录备查）。子集覆盖日常中文文案；
+  要用生僻字就重新生成字体资产（`Tools/TMP/生成中文字体资产`，会优先用子集，找不到回退全量）。
+- 想换成其它字体：放进 `Fonts/` → 右键 `Create/TextMeshPro/Font Asset`，再拖到 TMP Settings。
 - 代码里建 UI 可参考 `Assets/Scripts/Main/UI/UiBuilder.cs`（`CreateText` 返回 `TextMeshProUGUI`）。
 - 运行时通用的全屏加载遮罩用 `HotUpdate.Game.LoadingOverlay`（代码构建、跨场景常驻），
   不用自己再造一个；`GameFlow.LoadLevel` 已自动调用它。
