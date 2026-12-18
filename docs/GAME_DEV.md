@@ -181,5 +181,22 @@ var data = SaveSystem.Load<SaveData>("slot0");
 
 ## 单元测试
 
-`Assets/Tests` 下有清单契约、版本门禁、MD5 的 EditMode 用例和 PlayMode 冒烟用例。
-改了 `games.json` 结构或版本比较逻辑后跑一遍 `Window → General → Test Runner`。
+`Assets/Tests` 下的用例：
+
+| 程序集 | 覆盖 |
+|--------|------|
+| `EditorTests` | 清单契约（`GameRegistryTests`）、版本门禁（`VersionUtilsTests`）、MD5/加密（`CryptoUtilsTests`）、事件总线（`EventBusTests`）、缓动曲线（`TweenTests`） |
+| `PlayModeTests` | 端到端冒烟（`HotUpdateFlowSmokeTests`）、对象池（`ObjectPoolTests`） |
+
+改了 `games.json` 结构、版本比较、事件总线或缓动逻辑后，跑一遍 `Window → General → Test Runner`。
+
+命令行跑法（不用开编辑器）：
+
+```bash
+# 全量 EditMode（当前 25 项）
+unity test . --mode EditMode -o Logs/test.xml
+# 只跑某个夹具
+unity test . --mode EditMode --filter "EventBusTests" -o Logs/test.xml
+# PlayMode（需要先打包并起 tools/serve_hotupdate.py，冒烟用例才跑得过）
+unity test . --mode PlayMode -o Logs/test.xml
+```

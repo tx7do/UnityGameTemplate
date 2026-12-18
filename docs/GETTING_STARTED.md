@@ -54,6 +54,9 @@ Play `Assets/AddressableAssets/Scenes/Splash.unity`，应该看到进度面板 �
 
 确认没问题后，把 `SceneProbe`/`SmokeProbe`/`Probe.prefab` 换成自己的玩法即可。
 
+> 框架自带的能力（事件总线、对象池、补间、加载遮罩、存档、音频、暂停、TMP 中文字体）见
+> [GAME_DEV.md](GAME_DEV.md)，写玩法前先扫一眼，别重复造。
+
 ## 8. 加一个游戏
 
 初始清单只有 `main` 一条，可以直接在 `Assets/Scripts/HotUpdate/Games/` 下写玩法。
