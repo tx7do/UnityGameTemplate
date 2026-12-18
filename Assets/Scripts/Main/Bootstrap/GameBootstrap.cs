@@ -470,7 +470,9 @@ namespace Main.Bootstrap
                 }
 
                 Addressables.Release(unloadHandle);
-                Addressables.Release(_sceneHandle);
+                // _sceneHandle 不能再手动 Release：UnloadSceneOp 完成回调里已把传入的
+                // 场景句柄一并 Release（SceneProvider.UnloadSceneCompleted），
+                // autoReleaseHandle 只作用于 unload 句柄本身。再释放会抛 invalid handle。
                 _sceneHandle = default;
             }
 
