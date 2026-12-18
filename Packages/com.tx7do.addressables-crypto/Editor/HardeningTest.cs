@@ -173,47 +173,7 @@ namespace AddressablesCrypto.Editor
                     "HybridCLRData", "ServerOutput", "HotUpdate.dll");
                 if (File.Exists(dllPath))
                 {
-                    // 用「产物实际用的密钥」解：Editor 下 CryptoSettings.Key 是内嵌密钥，
-                    // 但产物可能是用 games.json 的 cryptoKey（注册表密钥）加密的，
-                    // 走默认链会拿错密钥 → 解出来不是 PE
-                    var file = File.ReadAllBytes(dllPath);
-                    byte[] bytes = null;
-                    if (CryptoFileEncryptor.TryGetArtifactKey(out var artifactKey, out var artifactProvider, out var why))
-                    {
-                        bytes = CryptoRuntime.DecryptToBody(file, artifactKey, artifactProvider);
-                        CryptoRuntime.Clear(artifactKey);
-                    }
-                    else
-                    {
-                        Debug.LogError($"[Hardening] 取产物密钥失败: {why}");
-                        failures++;
-                    }
-
-                    // 备选：如果上面解出来不是 PE，再试一下注册表密钥（Editor 下
-                    // CryptoSettings.Key 与 games.json 的 cryptoKey 可能不一致）
-                    if (bytes == null || bytes.Length < 2 || bytes[0] != 0x4D || bytes[1] != 0x5A)
-                    {
-                        // 直接读 games.json 里的 cryptoKey
-                        foreach (var jsonPath in new[]
-                        {
-                            Path.Combine(Directory.GetCurrentDirectory(), "HybridCLRData", "ServerOutput", "games.json"),
-                            Path.Combine(Application.streamingAssetsPath, "games.json"),
-                        })
-                        {
-                            if (!File.Exists(jsonPath)) continue;
-                            var m = System.Text.RegularExpressions.Regex.Match(
-                                File.ReadAllText(jsonPath), "\"cryptoKey\"\\s*:\\s*\"([^\"]*)\"");
-                            if (!m.Success || string.IsNullOrEmpty(m.Groups[1].Value)) continue;
-                            var k2 = System.Text.Encoding.UTF8.GetBytes(m.Groups[1].Value);
-                            var tryBytes = CryptoRuntime.DecryptToBody(File.ReadAllBytes(dllPath), k2, new AesCtrCryptoProvider());
-                            if (tryBytes != null && tryBytes.Length >= 2 && tryBytes[0] == 0x4D && tryBytes[1] == 0x5A)
-                            {
-                                bytes = tryBytes;
-                                break;
-                            }
-                            CryptoRuntime.Clear(k2);
-                        }
-                    }
+                    var bytes = TryDecryptArtifactDll(dllPath);
 
                     if (bytes == null || bytes.Length < 64)
                     {
@@ -263,39 +223,14 @@ namespace AddressablesCrypto.Editor
 
                 if (File.Exists(dllPath))
                 {
-                    var file8 = File.ReadAllBytes(dllPath);
-                    byte[] bytes = null;
-                    if (CryptoFileEncryptor.TryGetArtifactKey(out var artifactKey8, out var artifactProvider8, out _))
-                    {
-                        bytes = CryptoRuntime.DecryptToBody(file8, artifactKey8, artifactProvider8);
-                        CryptoRuntime.Clear(artifactKey8);
-                    }
+                    var bytes = TryDecryptArtifactDll(dllPath);
 
-                    if (bytes == null || bytes.Length < 2 || bytes[0] != 0x4D || bytes[1] != 0x5A)
+                    if (bytes == null || bytes.Length < 64 || bytes[0] != 0x4D || bytes[1] != 0x5A)
                     {
-                        // 与第 7 项同理：注册表密钥解不开时回退读 games.json
-                        foreach (var jsonPath in new[]
-                        {
-                            Path.Combine(Directory.GetCurrentDirectory(), "HybridCLRData", "ServerOutput", "games.json"),
-                            Path.Combine(Application.streamingAssetsPath, "games.json"),
-                        })
-                        {
-                            if (!File.Exists(jsonPath)) continue;
-                            var m = System.Text.RegularExpressions.Regex.Match(
-                                File.ReadAllText(jsonPath), "\"cryptoKey\"\\s*:\\s*\"([^\"]*)\"");
-                            if (!m.Success || string.IsNullOrEmpty(m.Groups[1].Value)) continue;
-                            var k2 = System.Text.Encoding.UTF8.GetBytes(m.Groups[1].Value);
-                            var tryBytes = CryptoRuntime.DecryptToBody(File.ReadAllBytes(dllPath), k2, new AesCtrCryptoProvider());
-                            if (tryBytes != null && tryBytes.Length >= 2 && tryBytes[0] == 0x4D && tryBytes[1] == 0x5A)
-                            {
-                                bytes = tryBytes;
-                                break;
-                            }
-                            CryptoRuntime.Clear(k2);
-                        }
+                        Debug.LogError($"[Hardening] 8. 样本 DLL 解不开（bytes={(bytes == null ? "null" : bytes.Length.ToString())}）");
+                        failures++;
                     }
-
-                    if (bytes != null && bytes.Length >= 64)
+                    else
                     {
                         var handle = System.Runtime.InteropServices.GCHandle.Alloc(
                             bytes, System.Runtime.InteropServices.GCHandleType.Pinned);
@@ -326,6 +261,51 @@ namespace AddressablesCrypto.Editor
 
             Debug.Log(failures == 0 ? "[Hardening] PASS" : $"[Hardening] FAIL {failures}");
             UnityEditor.EditorApplication.Exit(failures == 0 ? 0 : 1);
+        }
+
+        /// <summary>
+        /// 解开一份构建产物 DLL：先用产物实际密钥走新方案，解出来不是 PE
+        /// （旧派生加密的旧产物）再试一次旧派生。
+        /// </summary>
+        private static byte[] TryDecryptArtifactDll(string dllPath)
+        {
+            var file = File.ReadAllBytes(dllPath);
+
+            if (!CryptoFileEncryptor.TryGetArtifactKey(out var artifactKey, out var artifactProvider, out var why))
+            {
+                Debug.LogError($"[Hardening] 取产物密钥失败: {why}");
+                return null;
+            }
+
+            try
+            {
+                // DecryptToBody 是就地解密（会改写传入的数组），所以留一份原文给旧派生回落用
+                var original = (byte[])file.Clone();
+
+                var bytes = CryptoRuntime.DecryptToBody(file, artifactKey, artifactProvider);
+                if (bytes != null && bytes.Length >= 2 && bytes[0] == 0x4D && bytes[1] == 0x5A)
+                {
+                    return bytes;
+                }
+
+                // 旧派生（性能优化前）加密的产物：再试一次
+                if (CryptoRuntime.TryDecryptToBodyLegacy(original, artifactKey, artifactProvider))
+                {
+                    var headerSize = CryptoFileFormat.HeaderSizeOf(original);
+                    var legacy = new byte[original.Length - headerSize];
+                    Buffer.BlockCopy(original, headerSize, legacy, 0, legacy.Length);
+                    if (legacy.Length >= 2 && legacy[0] == 0x4D && legacy[1] == 0x5A)
+                    {
+                        return legacy;
+                    }
+                }
+
+                return bytes;
+            }
+            finally
+            {
+                CryptoRuntime.Clear(artifactKey);
+            }
         }
     }
 }

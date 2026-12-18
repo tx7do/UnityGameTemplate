@@ -278,6 +278,9 @@ namespace Main
         /// <summary>
         /// 若 DLL 为加密格式则就地解密（插件关闭时原样返回）。
         /// 已下载的 DLL 与 StreamingAssets 内置 DLL 走同一条解密路径。
+        ///
+        /// 新方案解出来不是 PE 时，再试一次旧派生：性能优化前的构建产物
+        /// （StreamingAssets 内置 DLL、上一版服务器包）还是「salt 进 PBKDF2」加密的。
         /// </summary>
         private static byte[] ReadAndDecrypt(byte[] bytes)
         {
@@ -286,8 +289,40 @@ namespace Main
                 return null;
             }
 
+            // DecryptToBody 是就地解密（会改写传入的数组），旧派生回落要用原文，先留一份
+            var original = (byte[])bytes.Clone();
+
             // 加密文件带 32 字节头部，DLL 要的是剥头后的纯 PE 字节
-            return AddressablesCrypto.CryptoRuntime.DecryptToBody(bytes);
+            var body = AddressablesCrypto.CryptoRuntime.DecryptToBody(bytes);
+
+            // 新方案解出来不是 PE → 旧派生再试一次
+            if (body != null && (body.Length < 2 || body[0] != 0x4D || body[1] != 0x5A))
+            {
+                var settings = AddressablesCrypto.CryptoSettings.Instance;
+                if (settings != null)
+                {
+                    var key = settings.GetKeyBytes();
+                    try
+                    {
+                        if (AddressablesCrypto.CryptoRuntime.TryDecryptToBodyLegacy(original, key, settings.GetProvider()))
+                        {
+                            var headerSize = AddressablesCrypto.CryptoFileFormat.HeaderSizeOf(original);
+                            var legacy = new byte[original.Length - headerSize];
+                            Buffer.BlockCopy(original, headerSize, legacy, 0, legacy.Length);
+                            if (legacy.Length >= 2 && legacy[0] == 0x4D && legacy[1] == 0x5A)
+                            {
+                                return legacy;
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        AddressablesCrypto.CryptoRuntime.Clear(key);
+                    }
+                }
+            }
+
+            return body;
         }
 
         /// <summary>

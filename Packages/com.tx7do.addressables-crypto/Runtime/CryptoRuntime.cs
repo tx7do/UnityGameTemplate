@@ -94,6 +94,40 @@ namespace AddressablesCrypto
             return body;
         }
 
+        /// <summary>
+        /// 用「旧派生」（性能优化前：salt 进 PBKDF2、counter 从 0 起）重新解密。
+        ///
+        /// 旧构建产物（StreamingAssets 内置 DLL、上一版服务器包）还是旧派生加密的，
+        /// 新方案解出来不是 PE/UnityFS → 调用方调这个再试一次。
+        /// 只有 AES-CTR 才有旧派生；其他算法返回 false。
+        /// </summary>
+        /// <returns>true 表示做过旧派生解密</returns>
+        public static bool TryDecryptToBodyLegacy(byte[] file, byte[] key, ICryptoProvider provider)
+        {
+            if (file == null || provider is not AesCtrCryptoProvider aes)
+            {
+                return false;
+            }
+
+            if (!CryptoFileFormat.TryReadHeader(file, file.Length, out _, out var salt, out var plainLength))
+            {
+                return false;
+            }
+
+            var headerSize = CryptoFileFormat.HeaderSizeOf(file);
+            var mixed = CryptoFileFormat.MixKey(key, salt);
+            try
+            {
+                aes.TryTransformLegacy(file, headerSize, plainLength, headerSize, mixed);
+            }
+            finally
+            {
+                Clear(mixed);
+            }
+
+            return true;
+        }
+
         /// <summary>把字节数组清零（null 安全）。</summary>
         public static void Clear(byte[] bytes)
         {

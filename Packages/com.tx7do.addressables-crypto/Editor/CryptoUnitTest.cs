@@ -56,6 +56,7 @@ namespace AddressablesCrypto.Editor
             RunCase("密钥：链的空与回落", KeyChainFallback);
             RunCase("内存：Clear 与擦 PE 头边界", MemoryHelpers);
             RunCase("AES-CTR：缓存上限与淘汰后正确性", AesCtrCacheBound);
+            RunCase("AES-CTR：同密钥多文件缓存命中（性能）", AesCtrSameKeyCacheHit);
 
             Debug.Log(_failures == 0
                 ? $"[Unit] PASS（{_passed} 项）"
@@ -760,6 +761,52 @@ namespace AddressablesCrypto.Editor
             // 太短 / null：返回 false 且不抛
             Check(!PeHeaderWiper.WipePinned(null), "null 应返回 false");
             Check(!PeHeaderWiper.WipePinned(new byte[] { (byte)'M' }), "单字节应返回 false");
+        }
+
+        /// <summary>
+        /// 同密钥、不同 fileSalt 的 200 个小文件：PBKDF2 只能派生一次。
+        ///
+        /// 以前 salt 进 PBKDF2，每个文件的缓存键都不同 → 200 次两万轮 = 912ms。
+        /// 现在 salt 只做计数器偏移，缓存键就是 key 的 SHA-256 → 一次派生。
+        /// 这里同时验证「不同 salt 的密文不同」（salt 没被丢掉）。
+        /// </summary>
+        private static void AesCtrSameKeyCacheHit()
+        {
+            var provider = new AesCtrCryptoProvider();
+            var key = Utf8("perf-key");
+            var plain = Pattern(10, 3);
+            const int fileCount = 200;
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var cipher = new byte[fileCount][];
+            for (var i = 0; i < fileCount; i++)
+            {
+                cipher[i] = CryptoFileFormat.EncryptCompact(plain, key, provider);
+            }
+            sw.Stop();
+
+            Debug.Log($"[Unit]   {fileCount} 个小文件（10 字节）加密耗时 {sw.ElapsedMilliseconds}ms");
+
+            // 全部能解回原文
+            for (var i = 0; i < fileCount; i++)
+            {
+                var copy = (byte[])cipher[i].Clone();
+                CryptoFileFormat.TryDecryptInPlace(copy, copy.Length, key, provider, out _);
+                var body = copy.Skip(CryptoFileFormat.CompactHeaderSize).ToArray();
+                CheckEqual(plain, body, $"第 {i} 个文件解不回原文");
+            }
+
+            // salt 不同 → 密文不同（否则就是 salt 没起作用、流密码复用）
+            var dup = false;
+            for (var i = 1; i < fileCount && !dup; i++)
+            {
+                dup = cipher[i].SequenceEqual(cipher[0]);
+            }
+            Check(!dup, "不同 salt 的密文完全相同（salt 没起作用）");
+
+            // 一次派生 ~7ms；200 次就是 1.4s。留足余量：超过 500ms 视为缓存没命中。
+            Check(sw.ElapsedMilliseconds < 500,
+                $"{fileCount} 个小文件耗时 {sw.ElapsedMilliseconds}ms，派生缓存没命中");
         }
 
         /// <summary>

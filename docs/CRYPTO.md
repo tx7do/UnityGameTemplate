@@ -50,6 +50,27 @@
 
 默认 `AesCtrCryptoProvider`：AES-256-CTR，密钥经 PBKDF2-HMAC-SHA256 派生，每个文件带随机 salt。
 
+### 密钥派生分两层（性能）
+
+```
+baseKey = key 去掉末尾 4 字节 fileSalt
+AES key = PBKDF2-HMAC-SHA256(baseKey, salt = "ACRCTR" + 2 个 0, 20000 轮, 32 字节)   ← 按 baseKey 缓存
+CTR counter = streamOffset / 16 + (uint)fileSalt                                      ← 每文件不同
+```
+
+- **PBKDF2 只跟密钥走、与文件无关**：同一批构建里几百个文件共用一次派生。
+  派生结果按 `SHA-256(baseKey)` 缓存（LRU，上限 8 条，淘汰即清零）。
+- **每文件的 salt 改由 CTR 计数器承担**：`counter` 起点整体错开 `fileSalt` 个块，
+  同一密钥下不同文件的密钥流依然不同（否则就是流密码复用）。
+- **为什么**：早先 salt 进 PBKDF2，导致每个文件的缓存键都不同、全不命中——
+  一个小文件也要两万轮。实测 200 个 10 字节文件从 **912ms → 50ms**（见 `CryptoUnitTest`）。
+
+> 旧派生（salt 进 PBKDF2、counter 从 0 起）的产物还在磁盘上（StreamingAssets 内置 DLL、
+> 上一版服务器包）。解密端先按新方案解，**解出来不像 PE / UnityFS 时再用旧派生试一次**
+> （`AesCtrCryptoProvider.TryTransformLegacy` / `CryptoRuntime.TryDecryptToBodyLegacy`）。
+> 判据由调用方给：`HotUpdateLoader` 看 PE 的 `MZ`，`EncryptedAssetBundleProvider` 看 `UnityFS`。
+> 新方案的产物解出来总是正常头，不会误触发；旧产物也能直接跑。
+
 > 两者都是流式密码，已知明文都只能还原被覆盖的那段。差别在密钥流来源：
 > 异或的密钥流 = `key` 循环 XOR 位置序列（位置序列只依赖偏移，与密钥无关，**攻击者自己就能算**）。
 > 所以拿到一小段已知明文（Bundle 头的固定字节）就能反推出 key 循环，进而解出**全文**。
@@ -176,6 +197,9 @@ CryptoKeyFetcher.SetKeyFromLogin(loginResponse.cryptoKey, accountId);
 流密码的密钥流只取决于密钥与偏移，同一密钥下所有文件若同 salt，
 就都从同一个偏移开始 → 密钥流完全一样。两份密文异或即可消掉密钥流，
 还原明文差异（流密码复用）。
+
+> salt 的作用点变了（从「进 PBKDF2」变成「当 CTR 计数器偏移」），但**没被省掉**——
+> 上面这条流密码复用的理由对新旧方案同样成立。
 
 ## 混淆
 
@@ -341,8 +365,10 @@ CryptoKeyFetcher.SetKeyFromLogin(loginResponse.cryptoKey, accountId);
 | `AddressablesCrypto.Editor.CryptoSmokeTest.Run` | 加解密往返、幂等、明文识别 |
 | `AddressablesCrypto.Editor.CryptoStrengthTest.Run` | AES-CTR 与异或的强度对比 |
 | `AddressablesCrypto.Editor.CryptoE2ETest.Run` | 端到端打包 → 解密 → 加载 |
+| `AddressablesCrypto.Editor.CryptoUnitTest.Run` | 24 项单测：格式、边界、缓存上限、派生缓存命中（性能） |
 | `AddressablesCrypto.Editor.KeySourceTest.Run` | 三级密钥来源与回落 |
 | `AddressablesCrypto.Editor.HardeningTest.Run` | 密钥副本隔离、擦 PE 头、反调试开关、MD5 复验 |
+| `EditorTools.RegistryKeyE2ETest.Run` | 注册表密钥端到端（构建 → games.json → 运行期取钥） |
 | `EditorTools.ObfuscateSmokeTest.Run` | 混淆生效、字符串被加密 |
 | `EditorTools.VerifyDllTest.Run` | 混淆+加密的 DLL 能解密回有效 PE 并反射到入口 |
 | `EditorTools.EntryNameTest.Run` | 入口名保护：清单存混淆名、按混淆名反射 |

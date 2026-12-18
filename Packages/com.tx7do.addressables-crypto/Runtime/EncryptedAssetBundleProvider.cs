@@ -77,8 +77,24 @@ namespace AddressablesCrypto
             var headerSize = CryptoFileFormat.HeaderSizeOf(file);
             var plainLength = file.Length - headerSize;
 
+            // DecryptToBody 是就地解密（会改写传入的数组），旧派生回落要用原文，先留一份
+            var original = (byte[])file.Clone();
+
             var body = CryptoRuntime.DecryptToBody(file);
+
+            // 新方案解出来不是 UnityFS → 旧派生（性能优化前）再试一次
+            if (!IsUnityFs(body, plainLength))
+            {
+                var legacy = TryDecryptLegacy(original, headerSize, plainLength);
+                if (legacy != null)
+                {
+                    Array.Clear(body, 0, body.Length);
+                    body = legacy;
+                }
+            }
+
             Array.Clear(file, 0, file.Length);
+            Array.Clear(original, 0, original.Length);
 
             var loading = AssetBundle.LoadFromStreamAsync(new MemoryStream(body, 0, plainLength));
             loading.completed += _ =>
@@ -91,6 +107,56 @@ namespace AddressablesCrypto
                     Array.Clear(body, 0, body.Length);
                 }
             };
+        }
+
+        // ── 旧派生兼容 ───────────────────────────────────────────
+
+        /// <summary>明文是不是 UnityFS 资源包（含旧版 UnityRaw/UnityWeb）。</summary>
+        private static bool IsUnityFs(byte[] body, int length)
+        {
+            if (body == null || length < 4 || body.Length < length)
+            {
+                return false;
+            }
+
+            // "UnityFS" 是 7 字节，但先看前 4 个（U n i t）就够区分
+            return body[0] == (byte)'U' && body[1] == (byte)'n' && body[2] == (byte)'i';
+        }
+
+        /// <summary>
+        /// 旧派生（性能优化前：salt 进 PBKDF2、counter 从 0 起）解一次。
+        /// 解出来不是 UnityFS 则返回 null。
+        /// </summary>
+        private static byte[] TryDecryptLegacy(byte[] file, int headerSize, int plainLength)
+        {
+            var settings = CryptoSettings.Instance;
+            if (settings == null)
+            {
+                return null;
+            }
+
+            var key = settings.GetKeyBytes();
+            if (key == null || key.Length == 0)
+            {
+                return null;
+            }
+
+            try
+            {
+                var copy = (byte[])file.Clone();
+                if (!CryptoRuntime.TryDecryptToBodyLegacy(copy, key, settings.GetProvider()))
+                {
+                    return null;
+                }
+
+                var body = new byte[plainLength];
+                Buffer.BlockCopy(copy, headerSize, body, 0, plainLength);
+                return IsUnityFs(body, plainLength) ? body : null;
+            }
+            finally
+            {
+                CryptoRuntime.Clear(key);
+            }
         }
 
         // ── 远程 ──────────────────────────────────────────────────
