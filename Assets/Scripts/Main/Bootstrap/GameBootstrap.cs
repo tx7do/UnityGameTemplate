@@ -1,5 +1,6 @@
 using System.Collections;
 using Common.GameModule;
+using Common.Localization;
 using Common.Utilities;
 using Main.Config;
 using Main.Games;
@@ -76,6 +77,10 @@ namespace Main.Bootstrap
 
             // 过渡遮罩挂在容器下（已 DontDestroyOnLoad），与场景切换解耦，用于挡住空白帧
             _fader = ScreenFader.Ensure(transform);
+
+            // 多语言：先恢复上次选择的语言并登记框架自带文案表，再建界面（界面文字都走 Localization.Get）
+            Localization.Init();
+            DefaultLocalization.Register();
 
             _ui = PatchUI.Create(transform);
             _ui.SetVersions(Application.version, null);

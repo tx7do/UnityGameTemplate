@@ -1,4 +1,5 @@
 using System.Collections;
+using Common.Localization;
 using Main.UI;
 using NUnit.Framework;
 using TMPro;
@@ -20,6 +21,10 @@ namespace PlayModeTests
         [UnitySetUp]
         public IEnumerator SetUp()
         {
+            Localization.ResetForTests();
+            Localization.Init();
+            DefaultLocalization.Register();
+
             _root = new GameObject("[SettingsPanelTestRoot]");
             _panel = SettingsPanel.Ensure(_root.transform);
             _panel.SetValues(true, true, true);
@@ -35,6 +40,7 @@ namespace PlayModeTests
                 _panel.SetOnChanged(null);
             }
 
+            Localization.ResetForTests();
             yield return null;
         }
 
@@ -103,9 +109,9 @@ namespace PlayModeTests
         {
             _panel.SetValues(false, true, false);
 
-            Assert.AreEqual("关", FindLabel(_panel, "MusicButton"));
-            Assert.AreEqual("开", FindLabel(_panel, "SfxButton"));
-            Assert.AreEqual("关", FindLabel(_panel, "VibrationButton"));
+            Assert.AreEqual("关", FindLabelOfButton(_panel, "MusicButton"));
+            Assert.AreEqual("开", FindLabelOfButton(_panel, "SfxButton"));
+            Assert.AreEqual("关", FindLabelOfButton(_panel, "VibrationButton"));
         }
 
         [Test]
@@ -118,6 +124,24 @@ namespace PlayModeTests
 
             Assert.AreEqual(0, calls, "外部同步不应触发回调");
             Assert.IsFalse(panel.Music);
+        }
+
+        [Test]
+        public void LanguageButton_SwitchesLanguageAndRefreshesLabels()
+        {
+            Assert.AreEqual("zh-CN", Localization.Language);
+            Assert.AreEqual("设置", FindText(_panel, "Title"));
+
+            ClickButton(_panel, "LanguageButton");
+
+            Assert.AreEqual("en", Localization.Language, "点一次应切到英文");
+            Assert.AreEqual("Settings", FindText(_panel, "Title"), "标题应随语言刷新");
+            Assert.AreEqual("Music", FindLabel(_panel, "MusicButton", "MusicRow"), "行标签应随语言刷新");
+            Assert.AreEqual("Close", FindLabelOfButton(_panel, "CloseButton"));
+
+            ClickButton(_panel, "LanguageButton");
+            Assert.AreEqual("zh-CN", Localization.Language, "再点一次切回中文");
+            Assert.AreEqual("设置", FindText(_panel, "Title"));
         }
 
         [Test]
@@ -151,7 +175,20 @@ namespace PlayModeTests
             return null;
         }
 
-        private static string FindLabel(SettingsPanel panel, string buttonName)
+        private static string FindLabel(SettingsPanel panel, string buttonName, string rowName)
+        {
+            foreach (var t in panel.GetComponentsInChildren<TextMeshProUGUI>(true))
+            {
+                if (t.name == "Label" && t.transform.parent != null && t.transform.parent.name == rowName)
+                {
+                    return t.text;
+                }
+            }
+
+            return null;
+        }
+
+        private static string FindLabelOfButton(SettingsPanel panel, string buttonName)
         {
             var button = FindButton(panel, buttonName);
             Assert.NotNull(button);
@@ -165,5 +202,19 @@ namespace PlayModeTests
 
             return null;
         }
+
+        private static string FindText(SettingsPanel panel, string name)
+        {
+            foreach (var t in panel.GetComponentsInChildren<TextMeshProUGUI>(true))
+            {
+                if (t.name == name)
+                {
+                    return t.text;
+                }
+            }
+
+            return null;
+        }
+
     }
 }

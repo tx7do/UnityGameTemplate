@@ -1,4 +1,5 @@
 using System;
+using Common.Localization;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -27,10 +28,17 @@ namespace Main.UI
         private static readonly Color ButtonColor = new Color(0.20f, 0.48f, 0.90f);
         private static readonly Color CloseColor = new Color(0.35f, 0.35f, 0.40f);
 
+        private TextMeshProUGUI _title;
+        private TextMeshProUGUI _hint;
         private TextMeshProUGUI _musicState;
         private TextMeshProUGUI _sfxState;
         private TextMeshProUGUI _vibrationState;
-        private TextMeshProUGUI _hint;
+        private TextMeshProUGUI _musicLabel;
+        private TextMeshProUGUI _sfxLabel;
+        private TextMeshProUGUI _vibrationLabel;
+        private TextMeshProUGUI _closeLabel;
+        private TextMeshProUGUI _languageState;
+        private TextMeshProUGUI _languageLabel;
 
         private bool _music = true;
         private bool _sfx = true;
@@ -99,12 +107,24 @@ namespace Main.UI
             public bool vibration = true;
         }
 
+        private void Awake()
+        {
+            // 订阅放 Awake/OnDestroy：AddComponent 会先跑 Awake，面板初始隐藏时 OnEnable 还没执行
+            Localization.LanguageChanged += OnLanguageChanged;
+        }
+
         private void OnDestroy()
         {
+            Localization.LanguageChanged -= OnLanguageChanged;
             if (_instance == this)
             {
                 _instance = null;
             }
+        }
+
+        private void OnLanguageChanged(string _)
+        {
+            RefreshLabels();
         }
 
         /// <summary>显示面板。</summary>
@@ -143,49 +163,77 @@ namespace Main.UI
             var panel = UiBuilder.CreateImage(canvas.transform, "Panel", PanelColor);
             UiBuilder.Stretch(panel.rectTransform);
 
-            var title = UiBuilder.CreateText(panel.transform, "Title", 30, TextColor, TextAnchor.UpperCenter);
-            title.text = "设置";
-            UiBuilder.SetBox(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(600f, 60f));
+            _title = UiBuilder.CreateText(panel.transform, "Title", 30, TextColor, TextAnchor.UpperCenter);
+            UiBuilder.SetBox(_title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(600f, 60f));
 
-            _musicState = AddToggleRow(panel.transform, "Music", "音乐", 60f, () =>
+            _musicState = AddToggleRow(panel.transform, "Music", "ui.settings.music", 60f, out _musicLabel, () =>
             {
                 _music = !_music;
                 Notify();
             });
-            _sfxState = AddToggleRow(panel.transform, "Sfx", "音效", -20f, () =>
+            _sfxState = AddToggleRow(panel.transform, "Sfx", "ui.settings.sfx", -20f, out _sfxLabel, () =>
             {
                 _sfx = !_sfx;
                 Notify();
             });
-            _vibrationState = AddToggleRow(panel.transform, "Vibration", "震动", -100f, () =>
+            _vibrationState = AddToggleRow(panel.transform, "Vibration", "ui.settings.vibration", -100f, out _vibrationLabel, () =>
             {
                 _vibration = !_vibration;
                 Notify();
             });
 
+            // 语言切换行：一个按钮在 zh-CN / en 之间切
+            AddLanguageRow(panel.transform, -180f);
+
             _hint = UiBuilder.CreateText(panel.transform, "Hint", 15, SubTextColor, TextAnchor.MiddleCenter);
-            _hint.text = "开关会立即生效并保存";
             UiBuilder.SetBox(_hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 110f), new Vector2(600f, 24f));
 
-            var close = UiBuilder.CreateButton(panel.transform, "CloseButton", "关 闭", CloseColor, Hide);
+            var close = UiBuilder.CreateButton(panel.transform, "CloseButton", string.Empty, CloseColor, Hide);
+            _closeLabel = FindLabel(close);
             UiBuilder.SetBox(close.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(220f, 52f));
+
+            RefreshLabels();
         }
 
-        private TextMeshProUGUI AddToggleRow(Transform parent, string name, string label, float y, Action onClick)
+        private TextMeshProUGUI AddToggleRow(Transform parent, string name, string labelKey, float y,
+            out TextMeshProUGUI labelText, Action onClick)
         {
             var row = new GameObject(name + "Row");
             row.transform.SetParent(parent, false);
             var rowRt = row.AddComponent<RectTransform>();
             UiBuilder.SetBox(rowRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(640f, 60f));
 
-            var labelText = UiBuilder.CreateText(row.transform, "Label", 24, TextColor, TextAnchor.MiddleLeft);
-            labelText.text = label;
+            labelText = UiBuilder.CreateText(row.transform, "Label", 24, TextColor, TextAnchor.MiddleLeft);
+            labelText.text = Localization.Get(labelKey);
             UiBuilder.SetBox(labelText.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0f), new Vector2(300f, 60f));
 
-            var button = UiBuilder.CreateButton(row.transform, name + "Button", "开", ButtonColor, onClick);
+            var button = UiBuilder.CreateButton(row.transform, name + "Button", string.Empty, ButtonColor, onClick);
             UiBuilder.SetBox(button.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, 0f), new Vector2(160f, 52f));
 
-            // 返回按钮里的状态文字（CreateButton 把 Label 建在按钮子物体上）
+            return FindLabel(button);
+        }
+
+        private void AddLanguageRow(Transform parent, float y)
+        {
+            var row = new GameObject("LanguageRow");
+            row.transform.SetParent(parent, false);
+            var rowRt = row.AddComponent<RectTransform>();
+            UiBuilder.SetBox(rowRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(640f, 60f));
+
+            _languageLabel = UiBuilder.CreateText(row.transform, "Label", 24, TextColor, TextAnchor.MiddleLeft);
+            UiBuilder.SetBox(_languageLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0f), new Vector2(300f, 60f));
+
+            var button = UiBuilder.CreateButton(row.transform, "LanguageButton", string.Empty, ButtonColor, () =>
+            {
+                Localization.Language = Localization.Language == "zh-CN" ? "en" : "zh-CN";
+            });
+            _languageState = FindLabel(button);
+            UiBuilder.SetBox(button.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, 0f), new Vector2(160f, 52f));
+        }
+
+        /// <summary>取按钮里的 Label 文本（UiBuilder.CreateButton 把 Label 建在按钮子物体上）。</summary>
+        private static TextMeshProUGUI FindLabel(Button button)
+        {
             foreach (var t in button.GetComponentsInChildren<TextMeshProUGUI>(true))
             {
                 if (t.name == "Label")
@@ -205,6 +253,46 @@ namespace Main.UI
 
         private void RefreshLabels()
         {
+            if (_title != null)
+            {
+                _title.text = Localization.Get("ui.settings");
+            }
+
+            if (_hint != null)
+            {
+                _hint.text = Localization.Get("ui.settings.hint");
+            }
+
+            if (_musicLabel != null)
+            {
+                _musicLabel.text = Localization.Get("ui.settings.music");
+            }
+
+            if (_sfxLabel != null)
+            {
+                _sfxLabel.text = Localization.Get("ui.settings.sfx");
+            }
+
+            if (_vibrationLabel != null)
+            {
+                _vibrationLabel.text = Localization.Get("ui.settings.vibration");
+            }
+
+            if (_closeLabel != null)
+            {
+                _closeLabel.text = Localization.Get("ui.settings.close");
+            }
+
+            if (_languageLabel != null)
+            {
+                _languageLabel.text = Localization.Language;
+            }
+
+            if (_languageState != null)
+            {
+                _languageState.text = Localization.Language == "zh-CN" ? "EN" : "中文";
+            }
+
             SetState(_musicState, _music);
             SetState(_sfxState, _sfx);
             SetState(_vibrationState, _vibration);
@@ -214,7 +302,7 @@ namespace Main.UI
         {
             if (text != null)
             {
-                text.text = on ? "开" : "关";
+                text.text = Localization.Get(on ? "ui.settings.on" : "ui.settings.off");
             }
         }
     }

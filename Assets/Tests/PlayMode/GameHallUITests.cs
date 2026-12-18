@@ -1,4 +1,5 @@
 using System.Collections;
+using Common.Localization;
 using Main.Games;
 using Main.UI;
 using NUnit.Framework;
@@ -14,6 +15,16 @@ namespace PlayModeTests
     {
         private GameObject _host;
 
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            // 界面文案走 Localization（默认中文），确保每个用例都在干净的中文表下跑
+            Localization.ResetForTests();
+            Localization.Init();
+            DefaultLocalization.Register();
+            yield return null;
+        }
+
         [UnityTearDown]
         public IEnumerator TearDown()
         {
@@ -22,6 +33,7 @@ namespace PlayModeTests
                 Object.Destroy(_host);
             }
 
+            Localization.ResetForTests();
             yield return null;
         }
 

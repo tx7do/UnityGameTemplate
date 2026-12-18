@@ -60,11 +60,11 @@ namespace Main.UI
             UiBuilder.Stretch(root.rectTransform);
 
             var title = UiBuilder.CreateText(root.transform, "Title", 34, TextColor, TextAnchor.MiddleCenter);
-            title.text = "游戏大厅";
+            title.text = DefaultLocalization.Get("ui.hall.title");
             UiBuilder.SetBox(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -90f), new Vector2(900f, 70f));
 
             _registryVersionText = UiBuilder.CreateText(root.transform, "Version", 15, SubTextColor, TextAnchor.MiddleCenter);
-            _registryVersionText.text = $"清单版本 {registry.version}  |  共 {registry.games.Count} 个游戏";
+            _registryVersionText.text = DefaultLocalization.Format("ui.hall.version", registry.version, registry.games.Count);
             UiBuilder.SetBox(_registryVersionText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(900f, 24f));
 
             // 按钮从上往下排；游戏数量极多时应换 ScrollView（模板保持最简实现）

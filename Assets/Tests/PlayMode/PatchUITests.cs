@@ -1,4 +1,5 @@
 using System.Collections;
+using Common.Localization;
 using Main.UI;
 using NUnit.Framework;
 using TMPro;
@@ -17,6 +18,10 @@ namespace PlayModeTests
         [UnitySetUp]
         public IEnumerator SetUp()
         {
+            Localization.ResetForTests();
+            Localization.Init();
+            DefaultLocalization.Register();
+
             _host = new GameObject("[PatchUITestHost]");
             _ui = PatchUI.Create(_host.transform);
             yield return null;
@@ -30,6 +35,7 @@ namespace PlayModeTests
                 Object.Destroy(_host);
             }
 
+            Localization.ResetForTests();
             yield return null;
         }
 
@@ -126,6 +132,21 @@ namespace PlayModeTests
 
             _ui.ShowSettingsButton(null);
             Assert.IsFalse(button.gameObject.activeSelf, "回调置空后设置按钮应隐藏");
+        }
+
+        [Test]
+        public void LanguageChanged_RefreshesButtonLabelsAndVersion()
+        {
+            _ui.SetVersions("1.2.0", null);
+
+            Localization.Language = "en";
+
+            var retry = FindButton("RetryButton");
+            var settings = FindButton("SettingsButton");
+            Assert.AreEqual("Retry", retry.GetComponentInChildren<TextMeshProUGUI>().text);
+            Assert.AreEqual("Settings", settings.GetComponentInChildren<TextMeshProUGUI>().text);
+            Assert.AreEqual("App 1.2.0  |  Hot Builtin", FindText("Version").text,
+                "版本行也应随语言刷新（含热更内置文案）");
         }
 
         [Test]

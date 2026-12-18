@@ -145,6 +145,31 @@ GameSettings.Changed += e => { /* e.music / e.sfx / e.vibration */ };
 - 不需要这个面板时：删掉 `SettingsPanel.cs`、`GameBootstrap` 里那两行、`PatchUI` 的
   `ShowSettingsButton` 即可，框架其它部分不受影响。
 
+## 多语言（Localization）
+
+`Assets/Scripts/Common/Localization/Localization.cs` 是一个零依赖的轻量多语言骨架：
+
+```csharp
+Localization.Init();                       // 启动时调一次，从 PlayerPrefs 恢复上次选择的语言
+Localization.Language = "en";              // 切语言：自动落盘 + 广播 LanguageChanged
+Localization.Get("ui.settings.music");     // 取文案（当前语言 → 中文兜底 → key 本身）
+Localization.LanguageChanged += lang => { /* 刷新界面文案 */ };
+```
+
+- **文案表**：`Localization.SetTable(lang, dict)` 整体登记，`Set(lang, key, value)` 单条登记，
+  `SetFallback(key, value)` 登记中文兜底。同语言重复登记是合并（新值覆盖旧值）。
+- **兜底顺序**：当前语言 → 兜底（中文）→ key 本身（不抛异常，漏翻一眼可见）。
+- **框架自带界面已接入**：`Main/UI/DefaultLocalization.cs` 里有中文/英文两套界面文案
+  （热更界面、大厅、设置面板、示例玩法），启动时 `GameBootstrap` 调 `Localization.Init()` +
+  `DefaultLocalization.Register()`；设置面板里有一个「语言」行，点一下在 `zh-CN`/`en` 之间切，
+  所有界面文案随 `LanguageChanged` 立即刷新。
+- **接自己的文案**：业务项目删掉 `DefaultLocalization`，改成从配置表/热更资源加载后调
+  `SetTable` 即可；`Localization` 本身只依赖 `UnityEngine`（PlayerPrefs），放在 `Common` 程序集里，
+  主包和热更层都能用。
+- **字体**：中文默认字体是 NotoSansSC 子集，英文也用它渲染，不用额外配字体。
+- 不需要多语言时：删掉 `Localization.cs`、`DefaultLocalization.cs`，把各处 `Localization.Get(...)`
+  换回字面量即可，框架其它部分不受影响。
+
 ## 最小可玩示例（SampleGame，可删）
 
 `Assets/Scripts/HotUpdate/Game/SampleGame.cs` 演示框架能力怎么拼起来，不是玩法：
@@ -244,7 +269,7 @@ var data = SaveSystem.Load<SaveData>("slot0");
 
 | 程序集 | 覆盖 |
 |--------|------|
-| `EditorTests` | 清单契约（`GameRegistryTests`）、版本门禁（`VersionUtilsTests`）、MD5/加密（`CryptoUtilsTests`）、事件总线（`EventBusTests`）、缓动曲线（`TweenTests`）、热更配置（`HotUpdateConfigTests`）、更新管理（`GameUpdateManagerTests`）、混淆映射（`ObfuzMappingReaderTests`）、加载器（`HotUpdateLoaderTests`）、平台判定（`PlatformUtilsTests`）、服务端密钥注入（`CryptoKeyFetcherTests`）、返回大厅契约（`GameBootstrapTests`）、屏幕日志（`ConsoleToScreenTests`） |
+| `EditorTests` | 清单契约（`GameRegistryTests`）、版本门禁（`VersionUtilsTests`）、MD5/加密（`CryptoUtilsTests`）、事件总线（`EventBusTests`）、缓动曲线（`TweenTests`）、热更配置（`HotUpdateConfigTests`）、更新管理（`GameUpdateManagerTests`）、混淆映射（`ObfuzMappingReaderTests`）、加载器（`HotUpdateLoaderTests`）、平台判定（`PlatformUtilsTests`）、服务端密钥注入（`CryptoKeyFetcherTests`）、返回大厅契约（`GameBootstrapTests`）、屏幕日志（`ConsoleToScreenTests`）、多语言（`LocalizationTests`） |
 | `PlayModeTests` | 端到端冒烟（`HotUpdateFlowSmokeTests`）、对象池（`ObjectPoolTests`）、最小示例（`SampleGameTests`）、存档（`SaveSystemTests`）、暂停（`GamePauseTests`）、补间运行时（`TweenRuntimeTests`）、加载遮罩（`LoadingOverlayTests`）、切关流程（`GameFlowTests`）、过渡遮罩（`ScreenFaderTests`）、热更界面（`PatchUITests`）、游戏大厅（`GameHallUITests`）、音频管理（`AudioManagerTests`）、服务端密钥拉取（`CryptoKeyFetcherTests`）、玩家设置（`GameSettingsTests`）、启动期设置面板（`SettingsPanelTests`） |
 
 改了 `games.json` 结构、版本比较、事件总线或缓动逻辑后，跑一遍 `Window → General → Test Runner`。
@@ -252,11 +277,11 @@ var data = SaveSystem.Load<SaveData>("slot0");
 命令行跑法（不用开编辑器）：
 
 ```bash
-# 全量 EditMode（当前 105 项）
+# 全量 EditMode（当前 119 项）
 unity test . --mode EditMode -o Logs/test.xml
 # 只跑某个夹具
 unity test . --mode EditMode --filter "EventBusTests" -o Logs/test.xml
-# PlayMode（需要先打包并起 tools/serve_hotupdate.py，冒烟用例才跑得过；当前 110 项）
+# PlayMode（需要先打包并起 tools/serve_hotupdate.py，冒烟用例才跑得过；当前 113 项）
 unity test . --mode PlayMode -o Logs/test.xml
 ```
 

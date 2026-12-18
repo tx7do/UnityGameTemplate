@@ -1,4 +1,5 @@
 using System;
+using Common.Localization;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -27,6 +28,11 @@ namespace Main.UI
         private Image _progressFill;
         private GameObject _retryButton;
         private GameObject _settingsButton;
+        private string _appVersion = string.Empty;
+        private string _hotVersion;
+        private TextMeshProUGUI _titleText;
+        private TextMeshProUGUI _retryLabel;
+        private TextMeshProUGUI _settingsLabel;
 
         private Action _onRetry;
         private Action _onSettings;
@@ -62,7 +68,7 @@ namespace Main.UI
                 // 不确定进度：让填充条来回呼吸
                 var pulse = 0.5f + 0.5f * Mathf.Sin(_time * 3f);
                 _progressFill.fillAmount = Mathf.Lerp(0.08f, 0.55f, pulse);
-                _percentText.text = "请稍候…";
+                _percentText.text = Localization.Get("ui.patch.waiting");
                 return;
             }
 
@@ -105,7 +111,50 @@ namespace Main.UI
         /// <summary>更新底部版本信息；热更版本为空时显示「内置」。</summary>
         public void SetVersions(string appVersion, string hotVersion)
         {
-            _versionText.text = $"App {appVersion}  |  热更 {(string.IsNullOrEmpty(hotVersion) ? "内置" : hotVersion)}";
+            _appVersion = appVersion;
+            _hotVersion = hotVersion;
+            var hot = string.IsNullOrEmpty(hotVersion)
+                ? Localization.Get("ui.patch.version.builtin")
+                : hotVersion;
+            _versionText.text = DefaultLocalization.Format("ui.patch.version", appVersion, hot);
+        }
+
+        private void OnEnable()
+        {
+            Localization.LanguageChanged += OnLanguageChanged;
+        }
+
+        private void OnDisable()
+        {
+            Localization.LanguageChanged -= OnLanguageChanged;
+        }
+
+        private void OnLanguageChanged(string _)
+        {
+            if (_titleText != null)
+            {
+                _titleText.text = Application.productName;
+            }
+
+            if (_retryLabel != null)
+            {
+                _retryLabel.text = Localization.Get("ui.patch.retry");
+            }
+
+            if (_settingsLabel != null)
+            {
+                _settingsLabel.text = Localization.Get("ui.patch.settings");
+            }
+
+            if (_percentText != null && _indeterminate)
+            {
+                _percentText.text = Localization.Get("ui.patch.waiting");
+            }
+
+            if (_versionText != null)
+            {
+                SetVersions(_appVersion, _hotVersion);
+            }
         }
 
         /// <summary>可重试失败：显示信息与重试按钮（message 为 null 时保留当前文本）。</summary>
@@ -149,9 +198,9 @@ namespace Main.UI
             var root = UiBuilder.CreateImage(canvas.transform, "Panel", PanelColor);
             UiBuilder.Stretch(root.rectTransform);
 
-            var title = UiBuilder.CreateText(root.transform, "Title", 30, TextColor, TextAnchor.UpperCenter);
-            title.text = Application.productName;
-            UiBuilder.SetBox(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -60f), new Vector2(900f, 60f));
+            _titleText = UiBuilder.CreateText(root.transform, "Title", 30, TextColor, TextAnchor.UpperCenter);
+            _titleText.text = Application.productName;
+            UiBuilder.SetBox(_titleText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -60f), new Vector2(900f, 60f));
 
             _statusText = UiBuilder.CreateText(root.transform, "Status", 24, TextColor, TextAnchor.UpperCenter);
             UiBuilder.SetBox(_statusText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 70f), new Vector2(900f, 130f));
@@ -168,7 +217,8 @@ namespace Main.UI
             _percentText = UiBuilder.CreateText(root.transform, "Percent", 18, SubTextColor, TextAnchor.MiddleCenter);
             UiBuilder.SetBox(_percentText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -42f), new Vector2(300f, 26f));
 
-            var retry = UiBuilder.CreateButton(root.transform, "RetryButton", "重 试", ButtonColor, () => _onRetry?.Invoke());
+            var retry = UiBuilder.CreateButton(root.transform, "RetryButton", string.Empty, ButtonColor, () => _onRetry?.Invoke());
+            _retryLabel = FindLabel(retry);
             UiBuilder.SetBox(retry.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -120f), new Vector2(220f, 52f));
             _retryButton = retry.gameObject;
 
@@ -176,10 +226,27 @@ namespace Main.UI
             UiBuilder.SetBox(_versionText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(900f, 24f));
 
             // 右上角「设置」入口：只负责触发回调，面板由 GameBootstrap 挂的 SettingsPanel 显示
-            var settings = UiBuilder.CreateButton(root.transform, "SettingsButton", "设 置", SubTextColor, () => _onSettings?.Invoke());
+            var settings = UiBuilder.CreateButton(root.transform, "SettingsButton", string.Empty, SubTextColor, () => _onSettings?.Invoke());
+            _settingsLabel = FindLabel(settings);
             UiBuilder.SetBox(settings.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -24f), new Vector2(120f, 44f));
             _settingsButton = settings.gameObject;
             _settingsButton.SetActive(_onSettings != null);
+
+            OnLanguageChanged(null);
+        }
+
+        /// <summary>取按钮里的 Label 文本（UiBuilder.CreateButton 把 Label 建在按钮子物体上）。</summary>
+        private static TextMeshProUGUI FindLabel(Button button)
+        {
+            foreach (var t in button.GetComponentsInChildren<TextMeshProUGUI>(true))
+            {
+                if (t.name == "Label")
+                {
+                    return t;
+                }
+            }
+
+            return null;
         }
     }
 }

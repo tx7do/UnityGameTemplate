@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Linq;
+using Common.Localization;
 using HotUpdate.Game;
+using Main.UI;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -16,17 +18,25 @@ namespace PlayModeTests
     {
         private const string SaveKey = "sample_game";
 
-        [SetUp]
-        public void SetUp()
+        [UnitySetUp]
+        public IEnumerator SetUp()
         {
+            // 先清语言再等一帧：等上一用例的常驻 UI 收到 LanguageChanged 把文案刷回中文，
+            // 再进用例（否则上一用例切到 en 后残留在界面上的英文会被本用例看到）
+            Localization.ResetForTests();
+            Localization.Init();
+            DefaultLocalization.Register();
             EventBus.Clear();
             SaveSystem.Delete(SaveKey);
             SampleGame.ResetForTests();
+            yield return null;
         }
 
-        [TearDown]
-        public void TearDown()
+        [UnityTearDown]
+        public IEnumerator TearDown()
         {
+            Localization.ResetForTests();
+            yield return null;
             EventBus.Clear();
             SaveSystem.Delete(SaveKey);
         }
@@ -137,6 +147,36 @@ namespace PlayModeTests
             SampleGame.Enter();
             Assert.IsTrue(scoreText.text.Contains(SampleGame.State.score.ToString()),
                 $"加分后分数文本应刷新，实际: {scoreText.text}");
+        }
+
+        [UnityTest]
+        public IEnumerator LanguageChanged_RefreshesSampleUiTexts()
+        {
+            SampleGame.Enter();
+            yield return new WaitForSecondsRealtime(1.5f);
+
+            var view = GameObject.Find("[SampleGameUI]");
+            Assert.NotNull(view);
+
+            var hint = view.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true)
+                .FirstOrDefault(t => t.name == "Hint");
+            Assert.NotNull(hint, "示例 UI 应有底部提示");
+            // 注意：SetUp 里 ResetForTests 会把语言重置为 zh-CN 但不广播事件，
+            // 所以这里不假设当前界面是中文，只验证「切到 en 后文案跟着变、切回 zh-CN 后变回来」。
+            Localization.Language = "en";
+
+            Assert.AreEqual("Esc to hall · progress auto-saved", hint.text, "底部提示应随语言刷新");
+            var add = view.GetComponentsInChildren<UnityEngine.UI.Button>(true)
+                .FirstOrDefault(b => b.name == "AddButton");
+            Assert.NotNull(add);
+            Assert.AreEqual("Add 1", add.GetComponentInChildren<TMPro.TextMeshProUGUI>().text,
+                "按钮文案应随语言刷新");
+
+            Localization.Language = "zh-CN";
+
+            Assert.AreEqual("Esc 返回大厅 · 进度自动存档", hint.text, "切回中文应恢复原文案");
+            Assert.AreEqual("加一分", add.GetComponentInChildren<TMPro.TextMeshProUGUI>().text,
+                "按钮文案也应切回中文");
         }
 
         [UnityTest]

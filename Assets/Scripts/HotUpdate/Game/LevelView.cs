@@ -1,3 +1,4 @@
+using Common.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -31,8 +32,13 @@ namespace HotUpdate.Game
 
         private TextMeshProUGUI _scoreText;
         private TextMeshProUGUI _levelText;
+        private TextMeshProUGUI _hintText;
+        private TextMeshProUGUI _addLabel;
+        private TextMeshProUGUI _nextLabel;
+        private TextMeshProUGUI _resetLabel;
         private Image _levelPanel;
         private Button _addButton;
+        private int _levelIndex;
 
         /// <summary>确保 UI 存在（幂等），并按当前关卡刷新显示。</summary>
         public static void Ensure(int levelIndex)
@@ -53,18 +59,56 @@ namespace HotUpdate.Game
         // 之外的事件会收不到。用 Awake/OnDestroy 保证「组件活着 = 订阅着」。
         private void Awake()
         {
+            // 跨用例的静态事件必须配对解除：LevelView 是 DontDestroyOnLoad 的常驻单例，
+            // 上一次 PlayMode 用例的实例可能还没被销毁（Awake 已跑过），
+            // 所以订阅放在 OnEnable/OnDisable，保证「活着 = 订阅着」，不会重复订阅。
+            Build();
+        }
+
+        private void OnEnable()
+        {
             EventBus.Subscribe<SampleEvents.ScoreChanged>(OnScoreChanged);
             SceneManager.sceneLoaded += OnSceneLoaded;
-            Build();
+            Localization.LanguageChanged += OnLanguageChanged;
+        }
+
+        private void OnDisable()
+        {
+            EventBus.Unsubscribe<SampleEvents.ScoreChanged>(OnScoreChanged);
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            Localization.LanguageChanged -= OnLanguageChanged;
         }
 
         private void OnDestroy()
         {
-            EventBus.Unsubscribe<SampleEvents.ScoreChanged>(OnScoreChanged);
-            SceneManager.sceneLoaded -= OnSceneLoaded;
             if (_instance == this)
             {
                 _instance = null;
+            }
+        }
+
+        private void OnLanguageChanged(string _)
+        {
+            RefreshScore(SampleGame.State.score);
+            RefreshLevel(_levelIndex);
+            if (_hintText != null)
+            {
+                _hintText.text = Localization.Get("ui.sample.hint");
+            }
+
+            if (_addLabel != null)
+            {
+                _addLabel.text = Localization.Get("ui.sample.add");
+            }
+
+            if (_nextLabel != null)
+            {
+                _nextLabel.text = Localization.Get("ui.sample.next");
+            }
+
+            if (_resetLabel != null)
+            {
+                _resetLabel.text = Localization.Get("ui.sample.reset");
             }
         }
 
@@ -83,19 +127,23 @@ namespace HotUpdate.Game
         {
             if (_scoreText != null)
             {
-                _scoreText.text = $"分数  {score}";
+                _scoreText.text = string.Format(Localization.Get("ui.sample.score"), score);
             }
         }
 
         private void RefreshLevel(int levelIndex)
         {
+            _levelIndex = levelIndex;
+
             if (_levelText == null)
             {
                 return;
             }
 
             var marker = FindMarker();
-            var levelName = marker != null ? marker.levelName : $"第 {levelIndex + 1} 关";
+            var levelName = marker != null
+                ? marker.levelName
+                : string.Format(Localization.Get("ui.sample.level"), levelIndex + 1);
             var accent = marker != null ? marker.accent : ButtonColor;
 
             _levelText.text = levelName;
@@ -147,7 +195,7 @@ namespace HotUpdate.Game
 
             _levelText = CreateText(header.transform, "LevelName", 26, TextColor, TextAnchor.MiddleCenter);
             Stretch(_levelText.rectTransform);
-            _levelText.text = "第 1 关";
+            _levelText.text = string.Format(Localization.Get("ui.sample.level"), 1);
 
             // 分数
             _scoreText = CreateText(root.transform, "Score", 44, ScoreColor, TextAnchor.MiddleCenter);
@@ -157,19 +205,22 @@ namespace HotUpdate.Game
             var buttons = CreatePanel(root.transform, "Buttons", new Color(0f, 0f, 0f, 0f), false);
             SetBox(buttons.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(900f, 72f));
 
-            _addButton = CreateButton(buttons.transform, "AddButton", "加一分", ButtonColor, OnAddClicked);
+            _addButton = CreateButton(buttons.transform, "AddButton", string.Empty, ButtonColor, OnAddClicked);
+            _addLabel = FindLabel(_addButton);
             SetBox(_addButton.GetComponent<RectTransform>(), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0f), new Vector2(240f, 64f));
 
-            var next = CreateButton(buttons.transform, "NextLevelButton", "下一关", ButtonAltColor, SampleGame.NextLevel);
+            var next = CreateButton(buttons.transform, "NextLevelButton", string.Empty, ButtonAltColor, SampleGame.NextLevel);
+            _nextLabel = FindLabel(next);
             SetBox(next.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(240f, 64f));
 
-            var reset = CreateButton(buttons.transform, "ResetButton", "重置", ButtonResetColor, SampleGame.ResetProgress);
+            var reset = CreateButton(buttons.transform, "ResetButton", string.Empty, ButtonResetColor, SampleGame.ResetProgress);
+            _resetLabel = FindLabel(reset);
             SetBox(reset.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(240f, 64f));
 
             // 底部提示
-            var hint = CreateText(root.transform, "Hint", 16, SubTextColor, TextAnchor.MiddleCenter);
-            SetBox(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(900f, 24f));
-            hint.text = "Esc 返回大厅 · 进度自动存档";
+            _hintText = CreateText(root.transform, "Hint", 16, SubTextColor, TextAnchor.MiddleCenter);
+            SetBox(_hintText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(900f, 24f));
+            _hintText.text = Localization.Get("ui.sample.hint");
         }
 
         private void OnAddClicked()
@@ -251,6 +302,19 @@ namespace HotUpdate.Game
             text.text = label;
             Stretch(text.rectTransform);
             return button;
+        }
+
+        private static TextMeshProUGUI FindLabel(Button button)
+        {
+            foreach (var t in button.GetComponentsInChildren<TextMeshProUGUI>(true))
+            {
+                if (t.name == "Label")
+                {
+                    return t;
+                }
+            }
+
+            return null;
         }
 
         private static TextAlignmentOptions ToAlignment(TextAnchor anchor)
