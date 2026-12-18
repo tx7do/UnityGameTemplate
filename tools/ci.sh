@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# 一键本地验证：EditMode 单测 → 热更打包 → 起本地服务器 → PlayMode 冒烟 → 收尾。
+#
+# 用法：
+#   bash tools/ci.sh            # 全流程（PlayMode 冒烟依赖打包产物与本地服务器）
+#   bash tools/ci.sh editmode   # 只跑 EditMode
+#   bash tools/ci.sh playmode   # 只跑 PlayMode（假定已打包，脚本会自己起/停服务器）
+#
+# 依赖：
+#   - 环境变量 UNITY 指向 Unity 可执行文件，或 PATH 里有 `unity` 包装脚本
+#   - python 可用（起本地测试服务器）
+#
+# 说明：
+#   - PlayMode 冒烟会清空本地游戏缓存并从 127.0.0.1:8080 下载，所以必须先打包。
+#   - 打包走 EditorTools.HotUpdateBuildEditor.BuildHotUpdatePackage（与菜单「一键打包」同一条路径）。
+#   - 服务器在脚本退出时自动杀掉（trap）。
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+MODE="${1:-all}"
+PORT="${HOTUPDATE_PORT:-8080}"
+
+UNITY_BIN="${UNITY:-}"
+if [[ -z "$UNITY_BIN" ]]; then
+  # 优先用 unity 包装脚本（`unity test` / `unity run` 会等子进程结束并透传退出码）；
+  # 直接调 Unity.exe 在批处理 -quit 下可能提前返回、结果文件来不及落盘。
+  for candidate in \
+    "$(command -v unity 2>/dev/null || true)" \
+    "/c/Users/yangl/AppData/Local/Unity/bin/unity.exe" \
+    "/d/Programs/Unity/6000.3.19f1/Editor/Unity.exe"; do
+    if [[ -n "$candidate" && -x "$candidate" ]]; then UNITY_BIN="$candidate"; break; fi
+  done
+fi
+
+if [[ -z "$UNITY_BIN" ]]; then
+  echo "找不到 Unity：请设置 UNITY=<Unity.exe 路径> 或把 unity 加入 PATH" >&2
+  exit 1
+fi
+
+SERVER_PID=""
+cleanup() {
+  if [[ -n "$SERVER_PID" ]]; then
+    kill "$SERVER_PID" 2>/dev/null || true
+    wait "$SERVER_PID" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT
+
+run_unity_test() {
+  local mode="$1" filter="${2:-}" out="Logs/ci_${1}.xml"
+  local args=(test . --mode "$mode" -o "$out" --no-color)
+  if [[ -n "$filter" ]]; then args+=(--filter "$filter"); fi
+  echo "==> unity test $mode ${filter:+(filter: $filter)}"
+  local rc=0
+  "$UNITY_BIN" --no-banner "${args[@]}" 2>&1 | tail -20 || rc=$?
+  if [[ ! -f "$out" ]]; then
+    echo "✗ $mode 未生成结果文件" >&2
+    return 1
+  fi
+  grep -o 'result="[A-Za-z]*" total="[0-9]*" passed="[0-9]*" failed="[0-9]*"' "$out" | head -1
+  grep -q 'failed="0"' "$out" || return 1
+  [[ $rc -eq 0 ]] || return 1
+}
+
+start_server() {
+  echo "==> 起本地热更服务器 127.0.0.1:$PORT"
+  python tools/serve_hotupdate.py "$PORT" >/tmp/hotupdate_server.log 2>&1 &
+  SERVER_PID=$!
+  # 等端口起来（最多 10s）
+  for _ in $(seq 1 20); do
+    if python - "$PORT" <<'PY' 2>/dev/null
+import socket, sys
+s = socket.socket(); s.settimeout(0.3)
+try:
+    s.connect(("127.0.0.1", int(sys.argv[1]))); sys.exit(0)
+except Exception:
+    sys.exit(1)
+finally:
+    s.close()
+PY
+    then return 0; fi
+    sleep 0.5
+  done
+  echo "✗ 服务器未在 10s 内就绪，见 /tmp/hotupdate_server.log" >&2
+  return 1
+}
+
+build_hotupdate() {
+  echo "==> 打包热更（代码 + Addressables）"
+  # `unity run -e` 要求传真正的 Unity.exe（传包装脚本会报「不是 Windows 可执行文件」），
+  # 这里优先用编辑器本体；拿不到就直接调 Unity.exe 的 -executeMethod。
+  local editor="${UNITY_EDITOR:-}"
+  if [[ -z "$editor" ]]; then
+    for candidate in \
+      "/d/Programs/Unity/6000.3.19f1/Editor/Unity.exe" \
+      "$(command -v Unity.exe 2>/dev/null || true)"; do
+      if [[ -n "$candidate" && -x "$candidate" ]]; then editor="$candidate"; break; fi
+    done
+  fi
+  if [[ -n "$editor" ]]; then
+    "$UNITY_BIN" --no-banner run . -e "$editor" --no-tail --timeout 1800 -- \
+      -executeMethod EditorTools.HotUpdateBuildEditor.BuildHotUpdatePackage 2>&1 | tail -5
+  else
+    "$UNITY_BIN" --no-banner -batchmode -quit -projectPath "$ROOT" \
+      -executeMethod EditorTools.HotUpdateBuildEditor.BuildHotUpdatePackage 2>&1 | tail -5
+  fi
+}
+
+case "$MODE" in
+  editmode)
+    run_unity_test EditMode || exit 1
+    ;;
+  playmode)
+    start_server || exit 1
+    run_unity_test PlayMode || exit 1
+    ;;
+  all)
+    run_unity_test EditMode || exit 1
+    build_hotupdate || exit 1
+    start_server || exit 1
+    run_unity_test PlayMode || exit 1
+    ;;
+  *)
+    echo "用法: bash tools/ci.sh [editmode|playmode|all]" >&2
+    exit 1
+    ;;
+esac
+echo "✔ 完成 ($MODE)"

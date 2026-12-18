@@ -144,23 +144,25 @@ namespace Main
 
 #if UNITY_EDITOR
             // Editor 下在已加载程序集中查找；入口声明的程序集优先
-            var all = AppDomain.CurrentDomain.GetAssemblies();
-            var candidates = all.Where(a => a.GetName().Name == game.entryAssembly)
-                .Concat(all.Where(a => a.GetName().Name != game.entryAssembly));
-            foreach (var assembly in candidates)
+            var type = FindEntryType(game, log);
+            if (type == null)
             {
-                var type = assembly.GetType(game.entryClass);
-                if (type == null)
-                {
-                    continue;
-                }
-
-                log($"[HotUpdateLoader] Editor 环境，入口位于已加载程序集: {assembly.GetName().Name}");
-                return InvokeOnType(type, methodName, game, log);
+                log($"[HotUpdateLoader] Editor 环境下未找到入口类: {game.entryClass}，请确认热更代码编译无误");
+                return false;
             }
 
-            log($"[HotUpdateLoader] Editor 环境下未找到入口类: {game.entryClass}，请确认热更代码编译无误");
-            return false;
+            // 清单里的入口方法名可能是混淆名（`$j`），Editor 加载的是未混淆程序集（`Run`），
+            // 先按混淆名反查原名；查不到就按「public static 无参」的唯一候选兜底。
+            var originalMethodName = ResolveOriginalMethodName(type.FullName, methodName) ?? methodName;
+            var editorMethod = type.GetMethod(originalMethodName, BindingFlags.Public | BindingFlags.Static)
+                               ?? FindEntryMethod(type, methodName);
+            if (editorMethod == null)
+            {
+                log($"[HotUpdateLoader] Editor 环境下入口类 {type.FullName} 中未找到静态方法: {methodName}（{game.id}）");
+                return false;
+            }
+
+            return InvokeOnType(type, editorMethod.Name, game, log);
 #else
             foreach (var assembly in LoadedOrder)
             {
@@ -177,6 +179,176 @@ namespace Main
             return false;
 #endif
         }
+
+#if UNITY_EDITOR
+        /// <summary>
+        /// Editor 下按类型名找入口类型：先精确匹配（未混淆），
+        /// 再扫描全部已加载程序集做后缀匹配（入口被 Obfuz 改名成 `$A.$F` 这种，
+        /// 映射表里原类型名只剩 `$A.$F` 时也能对上）。
+        /// </summary>
+        private static Type FindEntryType(GameInfo game, Action<string> log)
+        {
+            var all = AppDomain.CurrentDomain.GetAssemblies();
+            var candidates = all.Where(a => a.GetName().Name == game.entryAssembly)
+                .Concat(all.Where(a => a.GetName().Name != game.entryAssembly));
+
+            foreach (var assembly in candidates)
+            {
+                var exact = assembly.GetType(game.entryClass);
+                if (exact != null)
+                {
+                    log($"[HotUpdateLoader] Editor 环境，入口位于已加载程序集: {assembly.GetName().Name}");
+                    return exact;
+                }
+            }
+
+            // 按「清单里是混淆名 → 反查符号映射表」来找：映射表里 `$A.$F` 对应
+            // `HotUpdate.Game.GameMain`，Editor 加载的是未混淆程序集，只能按原名找。
+            // 映射表只在构建期存在（gitignore），找不到就退到后缀匹配。
+            var originalName = ResolveOriginalTypeName(game.entryClass);
+            if (!string.IsNullOrEmpty(originalName) && originalName != game.entryClass)
+            {
+                foreach (var assembly in candidates)
+                {
+                    var t = assembly.GetType(originalName);
+                    if (t != null)
+                    {
+                        log($"[HotUpdateLoader] Editor 环境，按映射表还原入口: {originalName} @ {assembly.GetName().Name}");
+                        return t;
+                    }
+                }
+            }
+
+            var suffix = game.entryClass;
+            foreach (var assembly in candidates)
+            {
+                foreach (var t in assembly.GetTypes())
+                {
+                    if (!t.FullName.EndsWith("." + suffix) && t.FullName != suffix)
+                    {
+                        continue;
+                    }
+
+                    log($"[HotUpdateLoader] Editor 环境，按混淆名匹配到入口: {t.FullName} @ {assembly.GetName().Name}");
+                    return t;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// 反查 Obfuz 符号映射表：把混淆后的类型全名（如 `$A.$F`）还原成原全名
+        /// （如 `HotUpdate.Game.GameMain`）。映射表是构建期产物、不入库，找不到返回 null。
+        /// </summary>
+        private static string ResolveOriginalTypeName(string obfuscatedFullName)
+        {
+            try
+            {
+                var path = System.IO.Path.Combine(
+                    System.IO.Directory.GetCurrentDirectory(), "Assets/Obfuz/SymbolObfus/symbol-mapping.xml");
+                if (!System.IO.File.Exists(path))
+                {
+                    return null;
+                }
+
+                var doc = new System.Xml.XmlDocument();
+                doc.Load(path);
+                foreach (System.Xml.XmlNode node in doc.SelectNodes("//type"))
+                {
+                    if (node is System.Xml.XmlElement el && el.GetAttribute("newFullName") == obfuscatedFullName)
+                    {
+                        return el.GetAttribute("fullName");
+                    }
+                }
+            }
+            catch
+            {
+                // 映射表损坏/不可读不影响启动，退回原样
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// 反查 Obfuz 符号映射表：把混淆后的方法名（`$j`）还原成原名（`Run`）。
+        /// 映射表按「原类名::原方法名」索引，这里用 newName 反查。
+        /// </summary>
+        private static string ResolveOriginalMethodName(string obfuscatedTypeName, string obfuscatedMethodName)
+        {
+            try
+            {
+                var path = System.IO.Path.Combine(
+                    System.IO.Directory.GetCurrentDirectory(), "Assets/Obfuz/SymbolObfus/symbol-mapping.xml");
+                if (!System.IO.File.Exists(path))
+                {
+                    return null;
+                }
+
+                var doc = new System.Xml.XmlDocument();
+                doc.Load(path);
+                foreach (System.Xml.XmlNode node in doc.SelectNodes("//type/method"))
+                {
+                    if (node is System.Xml.XmlElement el && el.GetAttribute("newName") == obfuscatedMethodName)
+                    {
+                        var sig = el.GetAttribute("signature"); // "void HotUpdate.Game.GameMain::Run()"
+                        var idx = sig.IndexOf("::", StringComparison.Ordinal);
+                        if (idx < 0)
+                        {
+                            continue;
+                        }
+
+                        var name = sig.Substring(idx + 2);
+                        var paren = name.IndexOf('(');
+                        if (paren >= 0)
+                        {
+                            name = name.Substring(0, paren);
+                        }
+
+                        // Obfuz 映射表的签名里方法名带 `@` 前缀（`::@Run()`），去掉
+                        if (name.StartsWith("@", StringComparison.Ordinal))
+                        {
+                            name = name.Substring(1);
+                        }
+
+                        // 只认所属类型与清单对得上的（清单里是混淆名，映射表里是原名）
+                        var ownerStart = sig.LastIndexOf(' ', idx) + 1;
+                        var owner = ownerStart >= 0 && ownerStart < idx
+                            ? sig.Substring(ownerStart, idx - ownerStart)
+                            : string.Empty;
+                        if (owner == obfuscatedTypeName || owner == ResolveOriginalTypeName(obfuscatedTypeName))
+                        {
+                            return name;
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // 映射表损坏/不可读不影响启动，退回原样
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// 找不到原名时的兜底：按「public static 无参方法」的唯一候选取入口
+        /// （入口约定为无参静态方法）。
+        /// </summary>
+        private static MethodInfo FindEntryMethod(Type type, string methodName)
+        {
+            var exact = type.GetMethod(methodName, BindingFlags.Public | BindingFlags.Static);
+            if (exact != null)
+            {
+                return exact;
+            }
+
+            var candidates = type.GetMethods(BindingFlags.Public | BindingFlags.Static)
+                .Where(m => m.GetParameters().Length == 0)
+                .ToArray();
+            return candidates.Length == 1 ? candidates[0] : null;
+        }
+#endif
 
         private static bool InvokeOnType(Type entryType, string methodName, GameInfo game, Action<string> log)
         {
@@ -217,11 +389,36 @@ namespace Main
             // 早先这里扫的是 AppDomain.CurrentDomain.GetAssemblies()（包含全部
             // 框架程序集），既慢又可能在无关程序集里撞到同名类型。
 #if UNITY_EDITOR
-            var all = AppDomain.CurrentDomain.GetAssemblies();
-            foreach (var assembly in all)
+            var type = FindEntryType(game, l);
+            if (type == null)
+            {
+                l($"[HotUpdateLoader] 未找到入口类 {game.entryClass}，跳过退出处理");
+                return;
+            }
+
+            // 清单里存的是混淆后的方法名（如 `$J`），Editor 加载的是未混淆程序集（`Exit`），
+            // 精确匹配不到时按约定名（exitMethod 缺省 "Exit"）兜底。
+            var method = type.GetMethod(methodName, BindingFlags.Public | BindingFlags.Static)
+                         ?? type.GetMethod("Exit", BindingFlags.Public | BindingFlags.Static);
+            if (method == null)
+            {
+                l($"[HotUpdateLoader] {game.entryClass} 未声明 {methodName}，跳过退出处理");
+                return;
+            }
+
+            try
+            {
+                method.Invoke(null, null);
+                l($"[HotUpdateLoader] 已执行 {game.entryClass}.{methodName}");
+            }
+            catch (Exception e)
+            {
+                l($"[HotUpdateLoader] 退出方法执行异常: {e}");
+            }
+
+            return;
 #else
             foreach (var assembly in LoadedOrder)
-#endif
             {
                 var type = assembly.GetType(game.entryClass);
                 if (type == null)
@@ -250,6 +447,7 @@ namespace Main
             }
 
             l($"[HotUpdateLoader] 未找到入口类 {game.entryClass}，跳过退出处理");
+#endif
         }
 
         // ── 文件读取 ──────────────────────────────────────────────

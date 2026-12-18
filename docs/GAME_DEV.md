@@ -214,3 +214,19 @@ unity test . --mode EditMode --filter "EventBusTests" -o Logs/test.xml
 # PlayMode（需要先打包并起 tools/serve_hotupdate.py，冒烟用例才跑得过）
 unity test . --mode PlayMode -o Logs/test.xml
 ```
+
+### 一键 CI（打包 + 测试 + 起服务器）
+
+`tools/ci.sh` 把「EditMode 单测 → 热更打包 → 起本地服务器 → PlayMode 冒烟」串成一条命令：
+
+```bash
+bash tools/ci.sh            # 全流程（默认）
+bash tools/ci.sh editmode   # 只跑 EditMode 单测
+bash tools/ci.sh playmode   # 只跑 PlayMode 冒烟（假定已打包；脚本自己起/停服务器）
+```
+
+- 脚本默认用 `unity` 包装脚本（`unity test` / `unity run` 会等进程结束并透传退出码），
+  找不到再退回 `UNITY` 环境变量或本机 Unity 路径。
+- 结果文件在 `Logs/ci_EditMode.xml`、`Logs/ci_PlayMode.xml`；任一步失败脚本以非 0 退出。
+- 打包走 `EditorTools.HotUpdateBuildEditor.BuildHotUpdatePackage`（与菜单「一键打包」同路径）。
+- 端口用 `HOTUPDATE_PORT` 覆盖（默认 8080）；退出时 trap 自动杀掉服务器。
