@@ -31,6 +31,7 @@ python tools/new_game.py mygame "我的游戏"   # 或 Unity 菜单 Game/新建�
 | 暂停（含切后台） | `Assets/Scripts/HotUpdate/Game/GamePause.cs` |
 | 事件总线（类型安全，解耦模块） | `Assets/Scripts/HotUpdate/Game/EventBus.cs` |
 | GameObject 对象池 | `Assets/Scripts/HotUpdate/Game/ObjectPool.cs` |
+| 极简补间（数值/移动/缩放/透明度） | `Assets/Scripts/HotUpdate/Game/Tween.cs` |
 | 关卡切换加载遮罩 | `Assets/Scripts/HotUpdate/Game/LoadingOverlay.cs`（GameFlow 自动调用） |
 | 音量持久化 | `AudioManager.SetVolumes` → SaveSystem |
 | 文本渲染（TMP，内置中文字体 NotoSansSC） | `Assets/TextMesh Pro/`，UI 用 `TextMeshProUGUI` |

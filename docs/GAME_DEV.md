@@ -69,6 +69,22 @@ pool.Clear();                            // 销毁池内所有对象
 
 一个池对应一种预制体，不要跨池复用同一对象。
 
+## 补间（Tween）
+
+不引入第三方库的极简补间，适合 UI 淡入淡出、按钮缩放、飘字等：
+
+```csharp
+Tween.To(1f, 0f, 0.3f, v => canvasGroup.alpha = v);            // 数值
+Tween.FadeTo(canvasGroup, 0f, 0.25f);                          // CanvasGroup 透明度
+Tween.MoveTo(transform, targetPos, 0.25f, Tween.Ease.OutQuad); // 世界坐标
+Tween.ScaleTo(transform, Vector3.one * 1.1f, 0.15f, Tween.Ease.OutBack);
+var handle = Tween.Delay(0.5f, () => Debug.Log("0.5s"));
+handle.Stop();                                                 // 取消
+```
+
+- 默认用 `unscaledDeltaTime`（`GamePause` 暂停时 UI 动画仍可播）；传 `useUnscaled: false` 跟随暂停
+- 缓动：`Linear / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / OutBack`
+
 ## 加载遮罩
 
 `GameFlow.LoadLevel` 会自动 `LoadingOverlay.Show/Hide`，不需要手动管。
