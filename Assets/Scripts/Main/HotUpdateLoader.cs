@@ -35,7 +35,8 @@ namespace Main
         /// <returns>true 表示列表内 DLL 全部就绪</returns>
         public static bool EnsureLoaded(GameInfo game, Action<string> onLog = null)
         {
-            var log = onLog ?? Debug.Log;
+            // 默认走 CryptoLog：配了 QuietLogs 就静默，避免发布版日志泄露内部结构
+            var log = onLog ?? AddressablesCrypto.CryptoLog.Info;
 
 #if UNITY_EDITOR
             log($"[HotUpdateLoader] Editor 环境，热更程序集已由 Unity 加载（{game.id}）");
@@ -122,7 +123,7 @@ namespace Main
         /// </summary>
         public static bool InvokeEntry(GameInfo game, Action<string> onLog = null)
         {
-            var log = onLog ?? Debug.Log;
+            var log = onLog ?? AddressablesCrypto.CryptoLog.Info;
             if (game == null || string.IsNullOrEmpty(game.entryClass))
             {
                 log("[HotUpdateLoader] 游戏未配置入口（entryClass 为空）");
@@ -194,7 +195,7 @@ namespace Main
         /// </summary>
         public static void InvokeExit(GameInfo game, Action<string> log = null)
         {
-            var l = log ?? Debug.Log;
+            var l = log ?? AddressablesCrypto.CryptoLog.Info;
             if (game == null || string.IsNullOrEmpty(game.entryClass))
             {
                 return;

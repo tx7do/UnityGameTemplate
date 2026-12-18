@@ -57,6 +57,10 @@ namespace AddressablesCrypto
         [Tooltip("检测到调试器时中断加载（默认只打日志）。")]
         public bool AbortOnDebugger;
 
+        [Tooltip("发布版静默日志：关掉加载/解密相关的 Debug.Log，" +
+                 "避免日志里泄露路径、类名、密钥来源等内部结构。")]
+        public bool QuietLogs;
+
         // ── 运行期缓存 ────────────────────────────────────────────
 
         private static CryptoSettings _cached;

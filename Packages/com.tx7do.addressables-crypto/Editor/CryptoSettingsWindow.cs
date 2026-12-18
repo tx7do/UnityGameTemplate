@@ -111,6 +111,11 @@ namespace AddressablesCrypto.Editor
                 "尽力而为，不是安全边界：能挡住挂调试器慢慢看的人，挡不住有耐心的人。",
                 MessageType.Info);
 
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("日志", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(so.FindProperty(nameof(CryptoSettings.QuietLogs)),
+                new GUIContent("发布版静默日志", "关掉加载/解密相关日志，避免泄露路径与内部结构"));
+
             var algoProp = so.FindProperty(nameof(CryptoSettings.Algorithm));
             EditorGUILayout.PropertyField(algoProp, new GUIContent("算法类型（留空=内置 AES-CTR）"));
 

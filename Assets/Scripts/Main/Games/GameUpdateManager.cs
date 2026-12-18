@@ -37,7 +37,7 @@ namespace Main.Games
 
             _serverBaseUrl = config.ServerBaseUrl;
             _httpClient = CreateHttpClient(config.RequestTimeoutSeconds);
-            Debug.Log($"[GameUpdateManager] 服务器: {_serverBaseUrl}, 超时: {config.RequestTimeoutSeconds}s");
+            AddressablesCrypto.CryptoLog.Info($"[GameUpdateManager] 服务器: {_serverBaseUrl}, 超时: {config.RequestTimeoutSeconds}s");
         }
 
         private static HttpClient CreateHttpClient(int timeoutSeconds)
@@ -67,7 +67,7 @@ namespace Main.Games
                     return null;
                 }
 
-                Debug.Log($"[GameUpdateManager] 远程注册表: {registry.games.Count} 个游戏 (version={registry.version})");
+                AddressablesCrypto.CryptoLog.Info($"[GameUpdateManager] 远程注册表: {registry.games.Count} 个游戏 (version={registry.version})");
                 return registry;
             }
             catch (Exception e)
@@ -150,7 +150,7 @@ namespace Main.Games
             }
 
             var hasUpdate = !string.Equals(local.version, remote.version, StringComparison.Ordinal);
-            Debug.Log($"[GameUpdateManager] {remote.id} 版本对比: 本地={local.version}, 远程={remote.version}, 有更新={hasUpdate}");
+            AddressablesCrypto.CryptoLog.Info($"[GameUpdateManager] {remote.id} 版本对比: 本地={local.version}, 远程={remote.version}, 有更新={hasUpdate}");
             return hasUpdate;
         }
 
@@ -240,7 +240,7 @@ namespace Main.Games
                     // 统一平铺在服务器根目录与本地游戏目录下
                     var fileName = Path.GetFileName(entry.name);
                     var url = $"{_serverBaseUrl}/{fileName}";
-                    Debug.Log($"[GameUpdateManager] ({i + 1}/{count}) 下载 {url}");
+                    AddressablesCrypto.CryptoLog.Info($"[GameUpdateManager] ({i + 1}/{count}) 下载 {url}");
                     var bytes = await DownloadFile(url, p => onProgress?.Invoke((i + p) / count));
 
                     if (!string.IsNullOrEmpty(entry.md5))
@@ -252,7 +252,7 @@ namespace Main.Games
                             return false;
                         }
 
-                        Debug.Log($"[GameUpdateManager] MD5 校验通过: {fileName}");
+                        AddressablesCrypto.CryptoLog.Info($"[GameUpdateManager] MD5 校验通过: {fileName}");
                     }
 
                     var localPath = LocalGameDllPath(game.id, fileName);
@@ -265,7 +265,7 @@ namespace Main.Games
                 Directory.CreateDirectory(Path.GetDirectoryName(statePath));
                 await File.WriteAllTextAsync(statePath, JsonUtility.ToJson(game, true));
 
-                Debug.Log($"[GameUpdateManager] {game.id} 下载完成，版本 {game.version}（{count} 个 DLL）");
+                AddressablesCrypto.CryptoLog.Info($"[GameUpdateManager] {game.id} 下载完成，版本 {game.version}（{count} 个 DLL）");
                 return true;
             }
             catch (Exception e)
