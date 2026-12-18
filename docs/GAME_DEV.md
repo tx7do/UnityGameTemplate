@@ -36,6 +36,8 @@ Assets/AddressableAssets/Games/<gameId>/
 - 字体文件 `Assets/TextMesh Pro/Fonts/NotoSansSC-VF.ttf` 是可变字体，想换成其它字体：
   放进 `Fonts/` → 右键 `Create/TextMeshPro/Font Asset`，再拖到 TMP Settings。
 - 代码里建 UI 可参考 `Assets/Scripts/Main/UI/UiBuilder.cs`（`CreateText` 返回 `TextMeshProUGUI`）。
+- 运行时通用的全屏加载遮罩用 `HotUpdate.Game.LoadingOverlay`（代码构建、跨场景常驻），
+  不用自己再造一个；`GameFlow.LoadLevel` 已自动调用它。
 - 动态字体会在运行时按需生成字形，首帧会有少量开销；固定文案多的界面可在编辑器里把字体
   切成 Static 并预生成字符集，或保留 Dynamic 并在加载时预热。
 
