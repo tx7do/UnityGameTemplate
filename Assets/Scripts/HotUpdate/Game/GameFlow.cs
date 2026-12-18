@@ -50,15 +50,22 @@ namespace HotUpdate.Game
             _switching = true;
             var previous = _currentScene;
 
+            LoadingOverlay.Show($"加载中… {sceneAddress}");
+
             var op = SceneManager.LoadSceneAsync(sceneAddress, LoadSceneMode.Additive);
             if (op == null)
             {
                 Debug.LogError($"[GameFlow] 场景加载失败（未标记 Addressable？）: {sceneAddress}");
+                LoadingOverlay.Hide();
                 _switching = false;
                 yield break;
             }
 
-            yield return op;
+            while (!op.isDone)
+            {
+                LoadingOverlay.SetProgress(op.progress);
+                yield return null;
+            }
 
             _currentScene = sceneAddress;
             var loaded = SceneManager.GetSceneByName(sceneAddress);
@@ -77,6 +84,8 @@ namespace HotUpdate.Game
                 }
             }
 
+            LoadingOverlay.SetProgress(1f);
+            LoadingOverlay.Hide();
             _switching = false;
             Debug.Log($"[GameFlow] 关卡就绪: {sceneAddress}");
         }

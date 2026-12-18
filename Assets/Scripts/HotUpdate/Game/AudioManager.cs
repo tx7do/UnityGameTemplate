@@ -20,6 +20,16 @@ namespace HotUpdate.Game
         [Range(0f, 1f)] public float bgmVolume = 0.6f;
         [Range(0f, 1f)] public float sfxVolume = 1f;
 
+        private const string SettingsKey = "audio_settings";
+        private bool _settingsLoaded;
+
+        [System.Serializable]
+        private class AudioSettingsData
+        {
+            public float bgmVolume;
+            public float sfxVolume;
+        }
+
         public static AudioManager Instance
         {
             get
@@ -44,12 +54,45 @@ namespace HotUpdate.Game
             }
 
             _instance = this;
+            LoadSettings();
             _bgm = gameObject.AddComponent<AudioSource>();
             _bgm.loop = true;
             _bgm.playOnAwake = false;
 
             _sfx = gameObject.AddComponent<AudioSource>();
             _sfx.playOnAwake = false;
+        }
+
+        /// <summary>修改音量并持久化到 SaveSystem。</summary>
+        public void SetVolumes(float bgm, float sfx)
+        {
+            bgmVolume = Mathf.Clamp01(bgm);
+            sfxVolume = Mathf.Clamp01(sfx);
+            _bgm.volume = bgmVolume;
+            SaveSettings();
+        }
+
+        private void LoadSettings()
+        {
+            if (_settingsLoaded)
+            {
+                return;
+            }
+
+            _settingsLoaded = true;
+            var data = SaveSystem.Load<AudioSettingsData>(SettingsKey);
+            if (data == null)
+            {
+                return;
+            }
+
+            bgmVolume = Mathf.Clamp01(data.bgmVolume);
+            sfxVolume = Mathf.Clamp01(data.sfxVolume);
+        }
+
+        private void SaveSettings()
+        {
+            SaveSystem.Save(SettingsKey, new AudioSettingsData { bgmVolume = bgmVolume, sfxVolume = sfxVolume });
         }
 
         /// <summary>预加载音频，避免首次播放卡顿。</summary>

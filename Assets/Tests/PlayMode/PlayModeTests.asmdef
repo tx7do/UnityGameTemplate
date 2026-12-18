@@ -2,6 +2,7 @@
     "name": "PlayModeTests",
     "rootNamespace": "PlayModeTests",
     "references": [
+        "HotUpdate",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

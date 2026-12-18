@@ -4,6 +4,7 @@
     "references": [
         "Common",
         "Main",
+        "HotUpdate",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

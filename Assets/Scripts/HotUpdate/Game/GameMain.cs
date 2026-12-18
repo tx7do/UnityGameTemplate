@@ -56,6 +56,7 @@ namespace HotUpdate.Game
 
             _initialized = false;
             SceneManager.sceneLoaded -= OnSceneLoaded;
+            EventBus.Clear();
 
             // 在这里释放：取消订阅、停协程、断连接、回存进度……
             Debug.Log("[GameMain] 游戏退出，释放资源");

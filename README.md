@@ -29,6 +29,10 @@ python tools/new_game.py mygame "我的游戏"   # 或 Unity 菜单 Game/新建�
 | 存档（原子写、JSON） | `Assets/Scripts/HotUpdate/Game/SaveSystem.cs` |
 | BGM/音效（带缓存、跨场景常驻） | `Assets/Scripts/HotUpdate/Game/AudioManager.cs` |
 | 暂停（含切后台） | `Assets/Scripts/HotUpdate/Game/GamePause.cs` |
+| 事件总线（类型安全，解耦模块） | `Assets/Scripts/HotUpdate/Game/EventBus.cs` |
+| GameObject 对象池 | `Assets/Scripts/HotUpdate/Game/ObjectPool.cs` |
+| 关卡切换加载遮罩 | `Assets/Scripts/HotUpdate/Game/LoadingOverlay.cs`（GameFlow 自动调用） |
+| 音量持久化 | `AudioManager.SetVolumes` → SaveSystem |
 | 文本渲染（TMP，内置中文字体 NotoSansSC） | `Assets/TextMesh Pro/`，UI 用 `TextMeshProUGUI` |
 | 公共层（所有游戏共用的代码） | `Assets/Scripts/HotUpdate/Games/Shared/` |
 | 场景内容探针（验证热更闭环，可删） | `Assets/Scripts/HotUpdate/Game/SceneProbe.cs`、`SmokeProbe.cs` |

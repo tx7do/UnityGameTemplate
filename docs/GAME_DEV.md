@@ -39,6 +39,52 @@ Assets/AddressableAssets/Games/<gameId>/
 - 动态字体会在运行时按需生成字形，首帧会有少量开销；固定文案多的界面可在编辑器里把字体
   切成 Static 并预生成字符集，或保留 Dynamic 并在加载时预热。
 
+## 事件总线
+
+模块之间用事件解耦，不要互相直接引用：
+
+```csharp
+struct PlayerDied { public int score; }
+
+EventBus.Subscribe<PlayerDied>(OnPlayerDied);   // 订阅
+EventBus.Publish(new PlayerDied { score = 100 }); // 发布
+EventBus.Unsubscribe<PlayerDied>(OnPlayerDied);
+```
+
+- 事件用 `readonly struct` 或不可变 class
+- 发布是同步的，回调里别做耗时操作
+- 回调里增删订阅是安全的（快照遍历）
+- `GameMain.Exit()` 会自动 `EventBus.Clear()`，游戏退出时不用手动清
+
+## 对象池
+
+子弹、特效、飘字等频繁创建销毁的对象用 `GameObjectPool`：
+
+```csharp
+var pool = new GameObjectPool(prefab, parent: transform, prewarm: 10);
+var go = pool.Get(position, rotation);   // 取（没有空闲则实例化）
+pool.Release(go);                        // 还（失活回收）
+pool.Clear();                            // 销毁池内所有对象
+```
+
+一个池对应一种预制体，不要跨池复用同一对象。
+
+## 加载遮罩
+
+`GameFlow.LoadLevel` 会自动 `LoadingOverlay.Show/Hide`，不需要手动管。
+自己的异步加载想加遮罩：
+
+```csharp
+LoadingOverlay.Show("读取资源…");
+LoadingOverlay.SetProgress(0.5f);
+LoadingOverlay.Hide();
+```
+
+## 音量设置
+
+`AudioManager.Instance.SetVolumes(bgm, sfx)` 会持久化到 `SaveSystem`（key `audio_settings`），
+下次启动自动恢复；首次没有存档时用默认值（bgm 0.6 / sfx 1.0）。
+
 ## 入口与退出
 
 `GameMain.Run()` 在 DLL 加载完成、资源预下载完成后调用一次，紧接着加载入口场景。
