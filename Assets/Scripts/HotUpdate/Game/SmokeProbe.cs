@@ -9,6 +9,9 @@ namespace HotUpdate.Game
     /// </summary>
     public class SmokeProbe : MonoBehaviour
     {
+        [Tooltip("返回大厅/退出的按键；设为 None 则禁用。默认 Esc。")]
+        public KeyCode returnToHallKey = KeyCode.Escape;
+
         private void Start()
         {
             var renderer = GetComponent<Renderer>();
@@ -24,7 +27,7 @@ namespace HotUpdate.Game
         {
             transform.Rotate(Vector3.up, 45f * Time.deltaTime);
 
-            if (Input.GetKeyDown(KeyCode.Escape))
+            if (returnToHallKey != KeyCode.None && Input.GetKeyDown(returnToHallKey))
             {
                 GameMain.ReturnToHall();
             }

@@ -41,6 +41,16 @@ Assets/AddressableAssets/Games/<gameId>/
 - 动态字体会在运行时按需生成字形，首帧会有少量开销；固定文案多的界面可在编辑器里把字体
   切成 Static 并预生成字符集，或保留 Dynamic 并在加载时预热。
 
+## 全局事件约定
+
+跨模块的广播事件统一放 `Assets/Scripts/HotUpdate/Game/GameEvents.cs`，模块内部私有的可以直接定义在使用处。
+
+- 事件类型用 `readonly struct`（或不可变 class），字段只读，发布方一次构造完整
+- 命名用「过去式/事实」：`LevelLoaded`、`GamePaused`、`ScoreChanged`——是「已经发生」而不是「请求做什么」
+- 同一事件不要在多个地方重复定义；引用 `GameEvents` 里的类型即可
+- 订阅方负责在 `Exit()` / `OnDestroy` 里 `Unsubscribe`；全局事件由 `GameMain.Exit()` 自动 `EventBus.Clear()`
+- 需要返回值/请求-响应的用直接调用，不要用事件
+
 ## 事件总线
 
 模块之间用事件解耦，不要互相直接引用：
