@@ -174,10 +174,12 @@ namespace Main.Games
             var local = ResolveLocal(remote, builtinRegistry);
             if (local == null)
             {
-                return "待下载";
+                return Main.UI.DefaultLocalization.Get("ui.hall.state.pending");
             }
 
-            return HasUpdate(remote, local) ? "可更新" : "已就绪";
+            return HasUpdate(remote, local)
+                ? Main.UI.DefaultLocalization.Get("ui.hall.state.updatable")
+                : Main.UI.DefaultLocalization.Get("ui.hall.state.ready");
         }
 
         /// <summary>

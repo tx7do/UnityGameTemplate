@@ -155,6 +155,33 @@ namespace PlayModeTests
         }
 
         [Test]
+        public void LanguageChanged_RefreshesTitleAndButtons()
+        {
+            var registry = new GameRegistry
+            {
+                version = "20261030",
+                games = { MakeGame("a", "游戏 A", "1"), MakeGame("b", "游戏 B", "1") },
+            };
+
+            var hall = CreateHall(registry, null, null);
+
+            // 默认中文：标题为「游戏大厅」
+            Assert.AreEqual("游戏大厅", FindText(hall, "HallCanvas/Panel/Title"));
+
+            // 切到英文：标题与按钮文案应即时刷新
+            Localization.Language = "en";
+
+            Assert.AreEqual("Game Hall", FindText(hall, "HallCanvas/Panel/Title"));
+            Assert.AreEqual("游戏 A    Pending", FindLabel(hall, "Game_a"));
+            Assert.AreEqual("游戏 B    Pending", FindLabel(hall, "Game_b"));
+
+            // 切回中文
+            Localization.Language = "zh-CN";
+            Assert.AreEqual("游戏大厅", FindText(hall, "HallCanvas/Panel/Title"));
+            Assert.AreEqual("游戏 A    待下载", FindLabel(hall, "Game_a"));
+        }
+
+        [Test]
         public void Create_EmptyRegistry_StillBuilds()
         {
             var hall = CreateHall(new GameRegistry { version = "1" }, null, null);
@@ -176,6 +203,13 @@ namespace PlayModeTests
             }
 
             return null;
+        }
+
+        private static string FindText(GameHallUI hall, string path)
+        {
+            var node = hall.transform.Find(path);
+            Assert.NotNull(node, $"找不到节点 {path}");
+            return node.GetComponent<TextMeshProUGUI>().text;
         }
     }
 }

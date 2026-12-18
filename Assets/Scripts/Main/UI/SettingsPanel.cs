@@ -14,8 +14,8 @@ namespace Main.UI
     /// 玩家也可能想先关掉声音；主包不依赖热更程序集，所以面板放这里，
     /// 由 GameBootstrap 在启动早期用 <see cref="Ensure"/> 挂在常驻容器下。
     ///
-    /// 开关值通过 <see cref="Apply"/> 回调交给上层（GameBootstrap 调
-    /// HotUpdate.Game.GameSettings.ApplySettings）；热更侧未加载时回调为空，
+    /// 开关值通过回调交给上层（GameBootstrap 的 OnSettingsChanged；热更侧加载后
+    /// 由 GameBootstrap.SyncSettingsToHotUpdate 调 HotUpdate.Game.GameSettings.Apply 同步）；热更侧未加载时回调为空，
     /// 面板仍可开关（值先留在面板里，加载后再同步一次）。
     /// </summary>
     public class SettingsPanel : MonoBehaviour

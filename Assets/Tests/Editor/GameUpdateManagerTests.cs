@@ -20,6 +20,10 @@ namespace EditorTests
         {
             GameUpdateManager.ClearVerifyCache();
             CleanLocalState();
+            // 状态文案走 DefaultLocalization（默认中文）；确保每个用例都在干净的中文表下跑
+            Common.Localization.Localization.ResetForTests();
+            Common.Localization.Localization.Init();
+            Main.UI.DefaultLocalization.Register();
         }
 
         [TearDown]
@@ -27,6 +31,7 @@ namespace EditorTests
         {
             GameUpdateManager.ClearVerifyCache();
             CleanLocalState();
+            Common.Localization.Localization.ResetForTests();
         }
 
         private static void CleanLocalState()
@@ -143,6 +148,18 @@ namespace EditorTests
             var builtin = new GameRegistry { games = { MakeRemote("2") } };
 
             Assert.AreEqual("已就绪", GameUpdateManager.StateLabel(MakeRemote("2"), builtin));
+        }
+
+        [Test]
+        public void StateLabel_FollowsCurrentLanguage()
+        {
+            var builtin = new GameRegistry { games = { MakeRemote("1") } };
+
+            Common.Localization.Localization.Language = "en";
+
+            Assert.AreEqual("Pending", GameUpdateManager.StateLabel(MakeRemote("1"), new GameRegistry()));
+            Assert.AreEqual("Updatable", GameUpdateManager.StateLabel(MakeRemote("2"), builtin));
+            Assert.AreEqual("Ready", GameUpdateManager.StateLabel(MakeRemote("1"), builtin));
         }
 
         // ── VerifyLocal ───────────────────────────────────────────

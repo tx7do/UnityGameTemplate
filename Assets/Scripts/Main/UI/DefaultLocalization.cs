@@ -35,6 +35,9 @@ namespace Main.UI
             ["ui.hall.start"] = "进入",
             ["ui.hall.loading"] = "加载中…",
             ["ui.hall.version"] = "清单版本 {0}  |  共 {1} 个游戏",
+            ["ui.hall.state.pending"] = "待下载",
+            ["ui.hall.state.updatable"] = "可更新",
+            ["ui.hall.state.ready"] = "已就绪",
 
             ["ui.sample.score"] = "分数  {0}",
             ["ui.sample.level"] = "第 {0} 关",
@@ -68,6 +71,9 @@ namespace Main.UI
             ["ui.hall.start"] = "Start",
             ["ui.hall.loading"] = "Loading…",
             ["ui.hall.version"] = "Registry {0}  |  {1} games",
+            ["ui.hall.state.pending"] = "Pending",
+            ["ui.hall.state.updatable"] = "Updatable",
+            ["ui.hall.state.ready"] = "Ready",
 
             ["ui.sample.score"] = "Score  {0}",
             ["ui.sample.level"] = "Level {0}",

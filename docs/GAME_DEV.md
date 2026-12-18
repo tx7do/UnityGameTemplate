@@ -221,6 +221,11 @@ HotUpdate.Game.GameMain.ReturnToHall();
 `GamePause.Pause()` / `Resume()` / `Toggle()`，切后台自动暂停、回前台不自动恢复。
 依赖 `Time.deltaTime` 的逻辑会自动停；用 `unscaledDeltaTime` 的（动画 UI 等）要自己判断 `GamePause.IsPaused`。
 
+切后台自动暂停由 `GamePauseWatcher` 接线：`GameMain.Run()` 里 `Ensure()` 挂一个 `DontDestroyOnLoad` 的监听器，
+收到 `OnApplicationPause(true)` / `OnApplicationFocus(false)` 时调 `GamePause.Pause()`，
+回到前台不自动 `Resume()`（避免玩家回来就被打死）；`GameMain.Exit()` 里 `Destroy()` 并 `Resume()`。
+不需要自动暂停时删掉 `GamePauseWatcher.cs` 和 `GameMain` 里那两行即可。
+
 ## 存档
 
 ```csharp
@@ -306,7 +311,7 @@ SaveSystem.SlotDir(1);              // 槽目录（槽 0 是 save/ 根，其它�
 | 程序集 | 覆盖 |
 |--------|------|
 | `EditorTests` | 清单契约（`GameRegistryTests`）、版本门禁（`VersionUtilsTests`）、MD5/加密（`CryptoUtilsTests`）、事件总线（`EventBusTests`）、缓动曲线（`TweenTests`）、热更配置（`HotUpdateConfigTests`）、更新管理（`GameUpdateManagerTests`）、混淆映射（`ObfuzMappingReaderTests`）、加载器（`HotUpdateLoaderTests`）、平台判定（`PlatformUtilsTests`）、服务端密钥注入（`CryptoKeyFetcherTests`）、返回大厅契约（`GameBootstrapTests`）、屏幕日志（`ConsoleToScreenTests`）、多语言（`LocalizationTests`） |
-| `PlayModeTests` | 端到端冒烟（`HotUpdateFlowSmokeTests`）、对象池（`ObjectPoolTests`）、最小示例（`SampleGameTests`）、存档与多档槽位（`SaveSystemTests`）、暂停（`GamePauseTests`）、补间运行时（`TweenRuntimeTests`）、加载遮罩（`LoadingOverlayTests`）、切关流程（`GameFlowTests`）、过渡遮罩（`ScreenFaderTests`）、热更界面（`PatchUITests`）、游戏大厅（`GameHallUITests`）、音频管理（`AudioManagerTests`）、服务端密钥拉取（`CryptoKeyFetcherTests`）、玩家设置（`GameSettingsTests`）、启动期设置面板（`SettingsPanelTests`） |
+| `PlayModeTests` | 端到端冒烟（`HotUpdateFlowSmokeTests`）、对象池（`ObjectPoolTests`）、最小示例（`SampleGameTests`）、存档与多档槽位（`SaveSystemTests`）、暂停与切后台自动暂停（`GamePauseTests`）、补间运行时（`TweenRuntimeTests`）、加载遮罩（`LoadingOverlayTests`）、切关流程（`GameFlowTests`）、过渡遮罩（`ScreenFaderTests`）、热更界面（`PatchUITests`）、游戏大厅与多语言刷新（`GameHallUITests`）、音频管理（`AudioManagerTests`）、服务端密钥拉取（`CryptoKeyFetcherTests`）、玩家设置（`GameSettingsTests`）、启动期设置面板（`SettingsPanelTests`） |
 
 改了 `games.json` 结构、版本比较、事件总线或缓动逻辑后，跑一遍 `Window → General → Test Runner`。
 

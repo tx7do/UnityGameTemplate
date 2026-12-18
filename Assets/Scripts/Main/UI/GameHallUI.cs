@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Common.Localization;
 using Main.Games;
 using UnityEngine;
 using UnityEngine.UI;
@@ -22,7 +23,24 @@ namespace Main.UI
         private static readonly Color SubTextColor = new(0.75f, 0.75f, 0.75f);
         private static readonly Color ButtonColor = new(0.18f, 0.42f, 0.78f);
 
+        private TextMeshProUGUI _titleText;
         private TextMeshProUGUI _registryVersionText;
+        private GameRegistry _registry;
+        private GameRegistry _builtinRegistry;
+
+        // 每个游戏按钮的文字节点与状态（切语言时按新语言重新拼「游戏名 + 状态」）
+        private readonly List<TextMeshProUGUI> _gameLabels = new List<TextMeshProUGUI>();
+        private readonly List<GameInfo> _gameInfos = new List<GameInfo>();
+
+        private void Awake()
+        {
+            Localization.LanguageChanged += OnLanguageChanged;
+        }
+
+        private void OnDestroy()
+        {
+            Localization.LanguageChanged -= OnLanguageChanged;
+        }
 
         /// <summary>进入某游戏时收起大厅（PatchUI 会覆盖在最上层显示进度）。</summary>
         public void Hide()
@@ -53,18 +71,19 @@ namespace Main.UI
 
         private void Build(GameRegistry registry, GameRegistry builtinRegistry, Action<GameInfo> onEnter)
         {
+            _registry = registry;
+            _builtinRegistry = builtinRegistry;
+
             var canvas = UiBuilder.CreateOverlayCanvas("HallCanvas", 900);
             canvas.transform.SetParent(transform, false);
 
             var root = UiBuilder.CreateImage(canvas.transform, "Panel", PanelColor);
             UiBuilder.Stretch(root.rectTransform);
 
-            var title = UiBuilder.CreateText(root.transform, "Title", 34, TextColor, TextAnchor.MiddleCenter);
-            title.text = DefaultLocalization.Get("ui.hall.title");
-            UiBuilder.SetBox(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -90f), new Vector2(900f, 70f));
+            _titleText = UiBuilder.CreateText(root.transform, "Title", 34, TextColor, TextAnchor.MiddleCenter);
+            UiBuilder.SetBox(_titleText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -90f), new Vector2(900f, 70f));
 
             _registryVersionText = UiBuilder.CreateText(root.transform, "Version", 15, SubTextColor, TextAnchor.MiddleCenter);
-            _registryVersionText.text = DefaultLocalization.Format("ui.hall.version", registry.version, registry.games.Count);
             UiBuilder.SetBox(_registryVersionText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(900f, 24f));
 
             // 按钮从上往下排；游戏数量极多时应换 ScrollView（模板保持最简实现）
@@ -74,14 +93,61 @@ namespace Main.UI
             foreach (var game in registry.games)
             {
                 var current = game;
-                var state = GameUpdateManager.StateLabel(current, builtinRegistry);
-                var button = UiBuilder.CreateButton(root.transform, $"Game_{current.id}",
-                    $"{current.name}    {state}", ButtonColor, () => onEnter?.Invoke(current));
+                var button = UiBuilder.CreateButton(root.transform, $"Game_{current.id}", string.Empty, ButtonColor, () => onEnter?.Invoke(current));
                 UiBuilder.SetBox(button.GetComponent<RectTransform>(),
                     new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                     new Vector2(0f, top), new Vector2(680f, rowHeight));
                 top -= rowHeight + rowGap;
+
+                _gameInfos.Add(current);
+                _gameLabels.Add(FindLabel(button.transform));
             }
+
+            RefreshLabels();
+        }
+
+        private void OnLanguageChanged(string _)
+        {
+            RefreshLabels();
+        }
+
+        /// <summary>按当前语言刷新标题、版本行与各游戏按钮文案。</summary>
+        private void RefreshLabels()
+        {
+            if (_titleText != null)
+            {
+                _titleText.text = DefaultLocalization.Get("ui.hall.title");
+            }
+
+            if (_registryVersionText != null && _registry != null)
+            {
+                _registryVersionText.text = DefaultLocalization.Format("ui.hall.version", _registry.version, _registry.games.Count);
+            }
+
+            for (var i = 0; i < _gameLabels.Count && i < _gameInfos.Count; i++)
+            {
+                var label = _gameLabels[i];
+                if (label == null)
+                {
+                    continue;
+                }
+
+                var state = GameUpdateManager.StateLabel(_gameInfos[i], _builtinRegistry);
+                label.text = $"{_gameInfos[i].name}    {state}";
+            }
+        }
+
+        private static TextMeshProUGUI FindLabel(Transform button)
+        {
+            foreach (var t in button.GetComponentsInChildren<TextMeshProUGUI>(true))
+            {
+                if (t.name == "Label")
+                {
+                    return t;
+                }
+            }
+
+            return null;
         }
     }
 }
