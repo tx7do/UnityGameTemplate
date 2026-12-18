@@ -544,15 +544,22 @@ namespace EditorTools
 
             foreach (var def in file.games)
             {
+                // 入口名也参与混淆：容器按混淆名反射调用。
+                // 混淆名从 Obfuz 映射表查（构建期读），写进清单后真名就不出现在 games.json 里了。
+                // 没开混淆的项目查不到映射，原样返回，照常工作。
+                var (entryClass, entryMethod) =
+                    ObfuzMappingReader.ResolveEntry(def.entryClass, def.entryMethod);
+                var exitMethod = ObfuzMappingReader.ResolveMethodName(def.entryClass, def.exitMethod);
+
                 var game = new GameInfo
                 {
                     id = def.id,
                     name = def.name,
                     version = version,
                     entryAssembly = def.entryAssembly,
-                    entryClass = def.entryClass,
-                    entryMethod = def.entryMethod,
-                    exitMethod = def.exitMethod,
+                    entryClass = entryClass,
+                    entryMethod = entryMethod,
+                    exitMethod = exitMethod,
                     scene = def.scene,
                     label = def.label,
                     dlls = new List<DllEntry>()

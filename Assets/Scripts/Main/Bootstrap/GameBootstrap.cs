@@ -154,6 +154,28 @@ namespace Main.Bootstrap
                 Log("已应用注册表下发的加密密钥");
             }
 
+            // 服务端下发密钥（若配置启用了 UseServerKey）。
+            // 最强的一档：密钥不落盘，只有问过服务器才拿到。
+            // 必须在加载任何加密资源之前 —— 和注册表密钥同理。
+            if (AddressablesCrypto.CryptoSettings.Instance != null
+                && AddressablesCrypto.CryptoSettings.Instance.UseServerKey)
+            {
+                var keyOk = false;
+                yield return CryptoKeyFetcher.FetchRoutine(
+                    _config.ServerBaseUrl, onDone: ok => keyOk = ok);
+
+                if (keyOk)
+                {
+                    Log("已应用服务器下发的加密密钥");
+                }
+                else
+                {
+                    // 拉不到就回落：密钥来源链会自己降到 Registry / Embedded，
+                    // 这里只提示一句，不阻断流程
+                    Log("服务端密钥拉取失败，回落至下一档密钥来源");
+                }
+            }
+
             // ③ 全局最低 App 版本门禁
             if (VersionUtils.IsBelow(Application.version, registry.minAppVersion))
             {

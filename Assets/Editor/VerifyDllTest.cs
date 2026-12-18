@@ -25,10 +25,16 @@ namespace EditorTools
             var asm = System.Reflection.Assembly.Load(plain);
             Debug.Log($"[VerifyDll] 程序集 {asm.GetName().Name} 类型数 {asm.GetTypes().Length}");
 
-            // 入口方法必须还在（混淆会改名，但入口靠反射按全名找）
-            var t = asm.GetType("HotUpdate.Game.GameMain");
-            var m = t?.GetMethod("Run");
-            Debug.Log($"[VerifyDll] 入口类型={t != null} 方法={m != null}");
+            // 入口名按 games.json 里写的来 —— 入口类名本身也参与混淆了，
+            // 清单里存的是混淆名，容器（以及这里）按混淆名反射
+            var registry = JsonUtility.FromJson<Main.Games.GameRegistry>(
+                File.ReadAllText(Path.Combine(dir, "games.json")));
+            var entryClass = registry.games[0].entryClass;
+            var entryMethod = registry.games[0].entryMethod;
+
+            var t = asm.GetType(entryClass);
+            var m = t?.GetMethod(entryMethod);
+            Debug.Log($"[VerifyDll] 入口 {entryClass}::{entryMethod} 类型={t != null} 方法={m != null}");
             if (m == null) fail++;
 
             Debug.Log(fail == 0 ? "[VerifyDll] PASS" : $"[VerifyDll] FAIL {fail}");

@@ -69,20 +69,76 @@ Server → Registry → Embedded
 登录前自动回落到注册表密钥，两者都没拿到再用内嵌密钥。
 代码路径完全一致，切换只是改配置里的开关。
 
-**接入 Server 密钥**（业务侧，登录成功且早于加载加密资源时调用）：
-
-```csharp
-AddressablesCrypto.ServerKeySource.SetKey(loginResponse.cryptoKey);
-```
-
 **接入 Registry 密钥**是自动的：打包工具把密钥写进 `games.json` 的 `cryptoKey` 字段，
 `GameBootstrap` 拿到清单后会调用 `CryptoSettings.ApplyRegistryKey(...)`。
+
+**接入 Server 密钥**有两条路，按项目有没有账号体系选。
+
+**路一：业务注入**（有登录系统的项目，推荐）
+
+登录成功后直接调，密钥跟着账号走：
+
+```csharp
+CryptoKeyFetcher.SetKeyFromLogin(loginResponse.cryptoKey, accountId);
+```
+
+第二参数是可选的上下文（账号 id、会话 token），参与派生。
+换账号密钥就变，且不需要发版。
+
+**路二：内置拉取**（没有登录体系的项目）
+
+`GameBootstrap` 在注册表就绪后、加载任何加密资源之前，会自动去服务器取：
+
+```
+{serverBaseUrl}/crypto.key
+```
+
+服务器根目录放一个纯文本文件，内容就是密钥原文（单行）。这样「改服务器就能换钥」，
+不用发版。拉取失败不阻断流程——密钥来源链会自己回落到 Registry / Embedded。
+
+开关就是 `CryptoSettings.UseServerKey`。两条路都写进 `ServerKeySource`，
+之后由密钥来源链统一取用，代码路径完全一致。
+
+**为什么 Server 档最强**：密钥不在包里、不在注册表里，客户端启动时才去问服务器拿。
+攻击者要么抓包重放，要么打进客户端内存。而且换账号/换会话密钥就变——
+抓一次只能解一个账号。
+
+> 代价：多一次网络请求，且要处理「拉不到怎么办」。
+> 拉不到就回落下一档，不会卡住启动。
 
 **按版本轮换**（`RotateKeyByVersion`）：实际密钥 = `Hash(密钥 + 注册表 version)`。
 这样某次抓到了密钥也只影响那一个版本。构建期与运行期都用同一个 version 派生，必然一致。
 
 > 注意：`Registry` 密钥仍在启动时被下载到客户端，抓包可见，属于中等强度。
 > 真要藏，用 `Server` 那一档。
+
+## 入口名保护
+
+`games.json` 是明文清单，里面写着入口类名 `HotUpdate.Game.GameMain` 和方法名 `Run`。
+攻击者看一眼清单就知道该往哪打——哪怕 DLL 混淆了，入口名是固定的靶子。
+
+做法：**入口名也参与混淆，清单里存混淆名**。
+
+1. `GameMain` 不加 `ObfuzIgnore`，跟其它类型一样被改名
+2. 构建期从 Obfuz 映射表读出混淆名（`ObfuzMappingReader`）
+3. 写进 `games.json` 的 `entryClass` / `entryMethod` / `exitMethod`
+4. 运行期容器按清单里的混淆名反射调用
+
+实测效果：
+
+```json
+"entryClass": "$B.$b",
+"entryMethod": "$F",
+"exitMethod": "$g"
+```
+
+清单里再也看不到真名。
+
+**注意两个前提**：
+
+- 混淆名每次打包可能变，所以 `games.json` 必须和 DLL **同批产出**。
+  打包工具本来就是连着的，这条自然满足。
+- 没开混淆的项目查不到映射表，`ObfuzMappingReader` 原样返回，照常工作。
 
 ## 文件格式
 
@@ -113,15 +169,15 @@ AddressablesCrypto.ServerKeySource.SetKey(loginResponse.cryptoKey);
 它们保护的是字符串与代码，不是文件本身，公开不致命；真要藏，就在正式项目里把它们加进 `.gitignore`
 并另存一份私密副本。`CryptoSettings.asset`（真正的密钥）仍然默认忽略。
 
-**入口必须保留符号。** 容器按全名反射调用 `games.json` 里的 `entryClass/entryMethod`，
-混淆会改名。所以热更入口类型要标：
+**入口名参与混淆**（见「入口名保护」）。容器按 `games.json` 里的混淆名反射调用，
+清单里不再出现真名。不需要给入口加 `ObfuzIgnore` —— 加了反而把名字暴露了。
+
+**但靠反射查找的名字仍要标 `ObfuzIgnore`。** 例如 `Type.GetType("...")`、
+`GetField("...")` 这类硬编码字符串的反射，混淆改名后就找不到了：
 
 ```csharp
 [Obfuz.ObfuzIgnore(Obfuz.ObfuzScope.TypeName | Obfuz.ObfuzScope.MethodName)]
-public static class GameMain
 ```
-
-方法体照常混淆，不影响保护强度。同理，任何靠 `Type.GetType` / 反射查找的名字都要标。
 
 `Obfuz.Runtime` 不参与混淆（它由 AOT 侧提供，混淆它会让所有引用方都要登记）。
 
