@@ -50,11 +50,16 @@ namespace AddressablesCrypto
                  "攻击者拿不到元数据，但运行期无法做长度校验，换算法要全量重打。")]
         public bool StripHeader;
 
+        [Tooltip("开启反调试检测（检测到调试器时打日志，可选直接中断加载）。" +
+                 "注意：IL2CPP 下 Debugger.IsAttached 恒为 false，只能挡住挂托管调试器的人。")]
+        public bool DetectDebugger;
+
+        [Tooltip("检测到调试器时中断加载（默认只打日志）。")]
+        public bool AbortOnDebugger;
+
         // ── 运行期缓存 ────────────────────────────────────────────
 
         private static CryptoSettings _cached;
-
-        private static byte[] _keyBytes;
 
         private static ICryptoProvider _provider;
 
@@ -124,28 +129,32 @@ namespace AddressablesCrypto
             return chain;
         }
 
-        /// <summary>仅读 CryptoSettings.Key 本身（不含链上其它来源）。</summary>
+        /// <summary>
+        /// 仅读 CryptoSettings.Key 本身（不含链上其它来源）。
+        ///
+        /// 每次返回**副本**：调用方用完可以放心 Array.Clear，
+        /// 不会把内部缓存的密钥擦掉。用副本而不是共享引用，
+        /// 是为了让「用完即擦」这件事在调用点能成立。
+        /// </summary>
         public byte[] GetEmbeddedKeyBytes()
         {
-            if (_keyBytes != null)
-            {
-                return _keyBytes;
-            }
-
             if (string.IsNullOrEmpty(Key))
             {
                 return null;
             }
 
-            _keyBytes = System.Text.Encoding.UTF8.GetBytes(Key);
-            return _keyBytes;
+            return System.Text.Encoding.UTF8.GetBytes(Key);
         }
 
         /// <summary>
         /// 取当前生效的密钥：走来源链，Server 就绪则用 Server，否则回落。
+        ///
+        /// 返回的是**副本**。调用方在加解密完成后应立刻 Array.Clear 掉它，
+        /// 别让明文密钥在托管堆上长期驻留 —— 内存 dump 一扫就能抓走。
         /// </summary>
         public byte[] GetKeyBytes()
         {
+            // KeyChain 里的各来源已经返回副本，这里直接透传
             return KeyChain.GetKeyBytes();
         }
 
@@ -194,7 +203,6 @@ namespace AddressablesCrypto
         private void OnEnable()
         {
             _cached = this;
-            _keyBytes = null;
             _provider = null;
             _keyChain = null;
         }

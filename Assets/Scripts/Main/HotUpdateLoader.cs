@@ -47,6 +47,21 @@ namespace Main
                 return false;
             }
 
+            // 加载前复验本地文件：本地目录里的 DLL 能被随手替换，
+            // 下载时的 MD5 校验只覆盖「刚下下来那一次」
+            if (!GameUpdateManager.VerifyLocal(game, log))
+            {
+                log($"[HotUpdateLoader] 本地 DLL 校验未通过，拒绝加载（{game.id}）");
+                return false;
+            }
+
+            // 反调试检测（默认关闭；配置了 AbortOnDebugger 时检测到就拒绝加载）
+            if (!AddressablesCrypto.DebuggerDetector.Check(log))
+            {
+                log($"[HotUpdateLoader] 检测到调试器，拒绝加载（{game.id}）");
+                return false;
+            }
+
             foreach (var entry in game.dlls)
             {
                 var assemblyName = Path.GetFileNameWithoutExtension(entry.name);

@@ -20,12 +20,13 @@ namespace AddressablesCrypto
         /// <summary>由 CryptoSettings 在加载时注入（避免每次读 Key 字符串再编码）。</summary>
         public void SetKey(byte[] key)
         {
-            _key = key;
+            _key = key != null && key.Length > 0 ? (byte[])key.Clone() : null;
         }
 
+        /// <summary>返回副本：调用方用完即擦，不会把来源自己的密钥擦掉。</summary>
         public byte[] GetKeyBytes()
         {
-            return _key;
+            return _key == null ? null : (byte[])_key.Clone();
         }
     }
 
@@ -64,9 +65,10 @@ namespace AddressablesCrypto
             _key = KeyDerivation.FromString(registryKey, rotateByVersion ? version : null);
         }
 
+        /// <summary>返回副本：调用方用完即擦，不会把来源自己的密钥擦掉。</summary>
         public byte[] GetKeyBytes()
         {
-            return _key;
+            return _key == null ? null : (byte[])_key.Clone();
         }
     }
 
@@ -108,9 +110,10 @@ namespace AddressablesCrypto
             _key = null;
         }
 
+        /// <summary>返回副本：调用方用完即擦，不会把来源自己的密钥擦掉。</summary>
         public byte[] GetKeyBytes()
         {
-            return _key;
+            return _key == null ? null : (byte[])_key.Clone();
         }
     }
 

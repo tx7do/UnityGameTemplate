@@ -30,6 +30,12 @@ namespace AddressablesCrypto
 
             try
             {
+                if (!DebuggerDetector.Check())
+                {
+                    Fail(provideHandle, new Exception("检测到调试器，拒绝加载"));
+                    return;
+                }
+
                 ProvideDecrypted(provideHandle, provideHandle.Location.InternalId);
             }
             catch (Exception e)

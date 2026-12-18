@@ -167,6 +167,60 @@ namespace Main.Games
         }
 
         /// <summary>
+        /// 校验某游戏本地 DLL 是否与注册表声明的 MD5 一致。
+        ///
+        /// 下载时已经校验过一次，但那只管「刚下下来的」。本地文件是明文密文混存
+        /// 在 Data/games/{id}/dlls/ 下的，随手替换一个就能换掉游戏逻辑，
+        /// 所以加载前再复验一次：对不上就当作未就绪，让上层重新下载。
+        ///
+        /// 注意这挡不住有心人（他能连注册表一起改），挡的是「随手替换」和「下载损坏」。
+        /// </summary>
+        /// <returns>true 表示全部校验通过（或注册表未声明 MD5，无从校验）</returns>
+        public static bool VerifyLocal(GameInfo game, Action<string> onLog = null)
+        {
+            var log = onLog ?? Debug.Log;
+            if (game?.dlls == null || game.dlls.Count == 0)
+            {
+                return true;
+            }
+
+            foreach (var entry in game.dlls)
+            {
+                if (string.IsNullOrEmpty(entry.md5))
+                {
+                    continue;
+                }
+
+                var fileName = Path.GetFileName(entry.name);
+                var localPath = LocalGameDllPath(game.id, fileName);
+                if (!File.Exists(localPath))
+                {
+                    // 文件不在本地：可能走 StreamingAssets 内置，交给上层决定
+                    continue;
+                }
+
+                string actual;
+                try
+                {
+                    actual = CryptoUtils.MD5Bytes(File.ReadAllBytes(localPath));
+                }
+                catch (Exception e)
+                {
+                    log($"[GameUpdateManager] 读取本地 DLL 失败: {fileName} ({e.Message})");
+                    return false;
+                }
+
+                if (!string.Equals(actual, entry.md5, StringComparison.OrdinalIgnoreCase))
+                {
+                    log($"[GameUpdateManager] 本地 DLL 校验失败: {fileName}, 实际={actual}, 预期={entry.md5}");
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
         /// 下载某游戏的全部 DLL（逐一 MD5 校验），全部成功后保存本地状态。
         /// </summary>
         public static async Task<bool> DownloadGame(GameInfo game, Action<float> onProgress = null)

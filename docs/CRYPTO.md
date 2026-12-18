@@ -25,6 +25,8 @@
 | `UseServerKey` | 启用登录接口下发的密钥，见「密钥来源」 |
 | `RotateKeyByVersion` | 按版本轮换密钥，一次泄露不毁全部 |
 | `StripHeader` | 去掉自描述头，文件只留 5 字节魔数 |
+| `DetectDebugger` | 反调试检测（检测到打日志） |
+| `AbortOnDebugger` | 检测到调试器时中断加载 |
 | `Key` | 密钥。留空则加密不生效 |
 | `Algorithm` | `ICryptoProvider` 实现的全限定类型名。留空 = 内置 AES-CTR |
 
@@ -127,6 +129,35 @@ public static class GameMain
 混淆器把产物哈希记在 `Library/Obfuz/hotupdate-obfuscated.md5`，内容没变就跳过。
 构建期钩子依赖 `ProjectSettings/Obfuz.asset` 存在，缺失会在 AOT 裁剪阶段空引用，
 `HotUpdateObfuscator.Prepare()` 会在流程最前面把它补齐并落盘。
+
+## 密钥生命周期
+
+`GetKeyBytes()` **每次返回副本**，调用方用完立刻 `Array.Clear`，不让明文密钥在托管堆上长期驻留。
+各 `IKeySource` 内部持有的密钥也只在 `GetKeyBytes()` 时克隆一份出去，擦副本不会伤到来源。
+
+这么做的原因：内存 dump 工具一扫就能在堆里搜出密钥字节，密钥驻留时间越短越好。
+代价是每次加解密都克隆一次，可忽略。
+
+## 完整性校验
+
+下载时按 `games.json` 里的 MD5 校验过一遍，但那只管「刚下下来的」。
+本地 `Data/games/{id}/dlls/` 下的 DLL 能被随手替换，所以**加载前再复验一次**：
+`GameUpdateManager.VerifyLocal` 对不上就拒绝加载，让上层重新下载。
+
+挡不住有心人（他能连注册表一起改），挡的是「随手替换」和「下载损坏」。
+
+## 反调试
+
+`DetectDebugger` 开启后，加载热更 DLL 与 Bundle 前会检查是否挂着调试器：
+
+- Editor / Mono：`Debugger.IsAttached`
+- Android：读 `/proc/self/status` 的 `TracerPid`
+- IL2CPP：`Debugger.IsAttached` 恒为 `false`，**真机上基本无效**
+
+默认只打日志，勾上 `AbortOnDebugger` 才拒绝加载。
+
+**定位**：尽力而为，不是安全边界。能挡住挂调试器慢慢看的人，挡不住有耐心的人
+（他可以跳过检测、改配置，或者干脆不调试只 dump 内存）。
 
 ## 实现要点
 

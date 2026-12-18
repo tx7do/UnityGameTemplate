@@ -25,8 +25,16 @@ namespace AddressablesCrypto
                 return false;
             }
 
-            return CryptoFileFormat.TryDecryptInPlace(
-                bytes, bytes.Length, CryptoSettings.Instance.GetKeyBytes(), out _);
+            // GetKeyBytes 返回副本，用完即擦：不让明文密钥在堆上停留
+            var key = CryptoSettings.Instance.GetKeyBytes();
+            try
+            {
+                return CryptoFileFormat.TryDecryptInPlace(bytes, bytes.Length, key, out _);
+            }
+            finally
+            {
+                Clear(key);
+            }
         }
 
         /// <summary>
@@ -45,8 +53,15 @@ namespace AddressablesCrypto
                 return file;
             }
 
-            return DecryptToBody(file, CryptoSettings.Instance.GetKeyBytes(),
-                CryptoSettings.Instance.GetProvider());
+            var key = CryptoSettings.Instance.GetKeyBytes();
+            try
+            {
+                return DecryptToBody(file, key, CryptoSettings.Instance.GetProvider());
+            }
+            finally
+            {
+                Clear(key);
+            }
         }
 
         /// <summary>显式指定密钥与算法（不依赖配置是否开启，供构建期工具使用）。</summary>
@@ -63,12 +78,29 @@ namespace AddressablesCrypto
             }
 
             var headerSize = CryptoFileFormat.HeaderSizeOf(file);
-            provider.Transform(file, headerSize, plainLength,
-                headerSize, CryptoFileFormat.MixKey(key, salt));
+            var mixed = CryptoFileFormat.MixKey(key, salt);
+            try
+            {
+                provider.Transform(file, headerSize, plainLength, headerSize, mixed);
+            }
+            finally
+            {
+                // 混合密钥同样含明文，用完即擦
+                Clear(mixed);
+            }
 
             var body = new byte[plainLength];
             Buffer.BlockCopy(file, headerSize, body, 0, plainLength);
             return body;
+        }
+
+        /// <summary>把字节数组清零（null 安全）。</summary>
+        public static void Clear(byte[] bytes)
+        {
+            if (bytes != null && bytes.Length > 0)
+            {
+                Array.Clear(bytes, 0, bytes.Length);
+            }
         }
     }
 }

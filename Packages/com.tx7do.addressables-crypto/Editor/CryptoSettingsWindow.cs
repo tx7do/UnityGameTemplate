@@ -101,6 +101,16 @@ namespace AddressablesCrypto.Editor
             EditorGUILayout.PropertyField(so.FindProperty(nameof(CryptoSettings.StripHeader)),
                 new GUIContent("去掉自描述头", "文件里只剩 5 字节魔数，不写 salt/长度；换算法需全量重打"));
 
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("反调试", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(so.FindProperty(nameof(CryptoSettings.DetectDebugger)),
+                new GUIContent("检测调试器", "检测到调试器时打日志；IL2CPP 下 Debugger.IsAttached 恒为 false"));
+            EditorGUILayout.PropertyField(so.FindProperty(nameof(CryptoSettings.AbortOnDebugger)),
+                new GUIContent("检测到即中断加载", "默认只打日志，勾上后拒绝加载"));
+            EditorGUILayout.HelpBox(
+                "尽力而为，不是安全边界：能挡住挂调试器慢慢看的人，挡不住有耐心的人。",
+                MessageType.Info);
+
             var algoProp = so.FindProperty(nameof(CryptoSettings.Algorithm));
             EditorGUILayout.PropertyField(algoProp, new GUIContent("算法类型（留空=内置 AES-CTR）"));
 
