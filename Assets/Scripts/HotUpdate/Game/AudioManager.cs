@@ -30,6 +30,31 @@ namespace HotUpdate.Game
             public float sfxVolume;
         }
 
+        /// <summary>订阅设置开关：音乐/音效被关掉时把对应音量置 0。</summary>
+        private void OnEnable()
+        {
+            GameSettings.Changed += OnSettingsChanged;
+        }
+
+        private void OnDisable()
+        {
+            GameSettings.Changed -= OnSettingsChanged;
+        }
+
+        private void OnSettingsChanged(SettingsChanged evt)
+        {
+            if (_bgm != null)
+            {
+                _bgm.volume = evt.music ? bgmVolume : 0f;
+            }
+        }
+
+        /// <summary>当前实际生效的 BGM 音量（受 GameSettings.Music 开关影响）。</summary>
+        public float EffectiveBgmVolume => GameSettings.Music ? bgmVolume : 0f;
+
+        /// <summary>当前实际生效的音效音量（受 GameSettings.Sfx 开关影响）。</summary>
+        public float EffectiveSfxVolume => GameSettings.Sfx ? sfxVolume : 0f;
+
         public static AudioManager Instance
         {
             get
@@ -58,6 +83,7 @@ namespace HotUpdate.Game
             _bgm = gameObject.AddComponent<AudioSource>();
             _bgm.loop = true;
             _bgm.playOnAwake = false;
+            _bgm.volume = EffectiveBgmVolume;
 
             _sfx = gameObject.AddComponent<AudioSource>();
             _sfx.playOnAwake = false;
@@ -110,7 +136,7 @@ namespace HotUpdate.Game
             }
 
             _bgm.clip = clip;
-            _bgm.volume = bgmVolume;
+            _bgm.volume = EffectiveBgmVolume;
             _bgm.Play();
         }
 
@@ -121,6 +147,11 @@ namespace HotUpdate.Game
 
         public void PlaySfx(string address)
         {
+            if (!GameSettings.Sfx)
+            {
+                return;
+            }
+
             var clip = GetClip(address);
             if (clip != null)
             {

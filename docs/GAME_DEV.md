@@ -115,6 +115,23 @@ LoadingOverlay.Hide();
 `AudioManager.Instance.SetVolumes(bgm, sfx)` 会持久化到 `SaveSystem`（key `audio_settings`），
 下次启动自动恢复；首次没有存档时用默认值（bgm 0.6 / sfx 1.0）。
 
+## 玩家设置（GameSettings）
+
+`Assets/Scripts/HotUpdate/Game/GameSettings.cs` 提供音效/音乐/震动三个开关，持久化到 `SaveSystem`
+（key `player_settings`），跨场景一致，默认全开：
+
+```csharp
+GameSettings.Music = false;   // 改值即落盘，并广播 GameSettings.Changed
+GameSettings.Vibration = false;
+
+// 设置面板 / 音频系统订阅变化刷新
+GameSettings.Changed += e => { /* e.music / e.sfx / e.vibration */ };
+```
+
+`AudioManager` 已联动：`Music` 关掉时 BGM 静音（`EffectiveBgmVolume` 为 0），`Sfx` 关掉时
+`PlaySfx` 直接跳过。入口 `GameMain.Run()` 里调了一次 `GameSettings.Load()`；
+没有设置面板的项目可以整体删掉这个文件（`AudioManager` 对它的引用随之删掉即可）。
+
 ## 最小可玩示例（SampleGame，可删）
 
 `Assets/Scripts/HotUpdate/Game/SampleGame.cs` 演示框架能力怎么拼起来，不是玩法：
@@ -215,7 +232,7 @@ var data = SaveSystem.Load<SaveData>("slot0");
 | 程序集 | 覆盖 |
 |--------|------|
 | `EditorTests` | 清单契约（`GameRegistryTests`）、版本门禁（`VersionUtilsTests`）、MD5/加密（`CryptoUtilsTests`）、事件总线（`EventBusTests`）、缓动曲线（`TweenTests`）、热更配置（`HotUpdateConfigTests`）、更新管理（`GameUpdateManagerTests`）、混淆映射（`ObfuzMappingReaderTests`）、加载器（`HotUpdateLoaderTests`）、平台判定（`PlatformUtilsTests`）、服务端密钥注入（`CryptoKeyFetcherTests`）、返回大厅契约（`GameBootstrapTests`）、屏幕日志（`ConsoleToScreenTests`） |
-| `PlayModeTests` | 端到端冒烟（`HotUpdateFlowSmokeTests`）、对象池（`ObjectPoolTests`）、最小示例（`SampleGameTests`）、存档（`SaveSystemTests`）、暂停（`GamePauseTests`）、补间运行时（`TweenRuntimeTests`）、加载遮罩（`LoadingOverlayTests`）、切关流程（`GameFlowTests`）、过渡遮罩（`ScreenFaderTests`）、热更界面（`PatchUITests`）、游戏大厅（`GameHallUITests`）、音频管理（`AudioManagerTests`）、服务端密钥拉取（`CryptoKeyFetcherTests`） |
+| `PlayModeTests` | 端到端冒烟（`HotUpdateFlowSmokeTests`）、对象池（`ObjectPoolTests`）、最小示例（`SampleGameTests`）、存档（`SaveSystemTests`）、暂停（`GamePauseTests`）、补间运行时（`TweenRuntimeTests`）、加载遮罩（`LoadingOverlayTests`）、切关流程（`GameFlowTests`）、过渡遮罩（`ScreenFaderTests`）、热更界面（`PatchUITests`）、游戏大厅（`GameHallUITests`）、音频管理（`AudioManagerTests`）、服务端密钥拉取（`CryptoKeyFetcherTests`）、玩家设置（`GameSettingsTests`） |
 
 改了 `games.json` 结构、版本比较、事件总线或缓动逻辑后，跑一遍 `Window → General → Test Runner`。
 
@@ -226,7 +243,7 @@ var data = SaveSystem.Load<SaveData>("slot0");
 unity test . --mode EditMode -o Logs/test.xml
 # 只跑某个夹具
 unity test . --mode EditMode --filter "EventBusTests" -o Logs/test.xml
-# PlayMode（需要先打包并起 tools/serve_hotupdate.py，冒烟用例才跑得过；当前 92 项）
+# PlayMode（需要先打包并起 tools/serve_hotupdate.py，冒烟用例才跑得过；当前 99 项）
 unity test . --mode PlayMode -o Logs/test.xml
 ```
 

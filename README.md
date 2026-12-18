@@ -37,6 +37,7 @@ python tools/new_game.py mygame "我的游戏"   # 或 Unity 菜单 Game/新建�
 | 文本渲染（TMP，内置中文字体 NotoSansSC 子集，3.6MB） | `Assets/TextMesh Pro/`，UI 用 `TextMeshProUGUI` |
 | 公共层（所有游戏共用的代码） | `Assets/Scripts/HotUpdate/Games/Shared/` |
 | 场景内容探针（验证热更闭环，可删） | `Assets/Scripts/HotUpdate/Game/SceneProbe.cs`、`SmokeProbe.cs` |
+| 玩家设置（音乐/音效/震动开关，落盘 + 事件） | `Assets/Scripts/HotUpdate/Game/GameSettings.cs` |
 | 最小可玩示例（加分/存档/切关卡，可删） | `Assets/Scripts/HotUpdate/Game/SampleGame.cs`、`LevelView.cs`、`LevelMarker.cs` |
 | 新建游戏脚手架 | `tools/new_game.py`、菜单 `Game/新建游戏…` |
 | 一键 CI | `tools/ci.sh`（EditMode 单测 → 热更打包 → 起本地服务器 → PlayMode 冒烟） |
