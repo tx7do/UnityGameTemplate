@@ -99,7 +99,7 @@ namespace AddressablesCrypto.Editor
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("文件格式", EditorStyles.boldLabel);
             EditorGUILayout.PropertyField(so.FindProperty(nameof(CryptoSettings.StripHeader)),
-                new GUIContent("去掉自描述头", "文件里只剩 5 字节魔数，不写 salt/长度；换算法需全量重打"));
+                new GUIContent("去掉自描述头", "文件里只剩 9 字节（魔数+算法+salt），不写长度；换算法需全量重打"));
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("反调试", EditorStyles.boldLabel);

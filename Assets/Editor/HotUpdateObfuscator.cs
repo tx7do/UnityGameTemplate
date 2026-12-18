@@ -100,6 +100,14 @@ namespace EditorTools
                 return false;
             }
 
+            // 把原始编译产物重置回 dllDir。
+            //
+            // CompileDll（CompilePlayerScripts）是增量的：源代码没变时它不重写
+            // 输出目录的 DLL。而混淆是原地覆盖 dllDir 的，于是下一轮混淆的输入
+            // 就是上一轮的混淆产物 → 类型名越滚越乱、体积越滚越大。
+            // ScriptAssemblies 里总是本次编译的原始 DLL，拿它重置最可靠。
+            ResetToFreshBuild(dllDir, existing);
+
             // 防重复混淆。
             //
             // 混淆是原地覆盖源目录的，而 CompileDll 每次都会重写源 DLL
@@ -113,7 +121,11 @@ namespace EditorTools
             //
             // 标记放在 Library/Obfuz 下而不是 dllDir：CompileDll 会重建输出目录，
             // 放在那儿每次都会被清掉，判重形同虚设。
-            var stamp = Path.Combine("Library", "Obfuz", "hotupdate-obfuscated.md5");
+            //
+            // 文件名带上 dllDir 的哈希：不同的源目录（比如测试用的临时目录）
+            // 各自独立判重，否则互相覆写标记 → 真打包时误判「已混淆」而跳过。
+            var stamp = Path.Combine("Library", "Obfuz",
+                "hotupdate-obfuscated-" + DirTag(dllDir) + ".md5");
             Directory.CreateDirectory(Path.GetDirectoryName(stamp));
             var currentHash = HashFiles(dllDir, existing);
             if (File.Exists(stamp) && File.ReadAllText(stamp) == currentHash)
@@ -121,6 +133,17 @@ namespace EditorTools
                 Debug.Log("[Obfuscate] 产物已是混淆过的版本，跳过");
                 return false;
             }
+
+            // 删掉旧 mapping 再混淆。
+            //
+            // Obfuz 的 RenameRecordMap 在混淆前会 LoadXmlMappingFile 把旧映射读进来，
+            // 于是它是「增量」的：旧名 → 新名 → 再变。多跑几轮，mapping 里就会
+            // 出现 fullName="$b.$G" 这种「已是混淆名」的条目，而 DLL 里的类型
+            // 名与 mapping 里 GameMain 那条也对不上（入口名反射会失败）。
+            // 每次从零开始，mapping 与产物才永远一致。
+            //
+            // 必须在 FromObfuzSettings 之前：它可能已经把 mapping 读进内存了。
+            DeleteOldMapping(settings);
 
             var builder = ObfuscatorBuilder.FromObfuzSettings(
                 settings, EditorUserBuildSettings.activeBuildTarget, true, true);
@@ -192,6 +215,81 @@ namespace EditorTools
         private static bool HasGeneratedVm()
         {
             return AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetType(VmTypeName) != null);
+        }
+
+        /// <summary>
+        /// 用 ScriptAssemblies 里的原始编译产物重置 dllDir。
+        ///
+        /// CompileDll 是增量的（源没变就不重写），而混淆是原地覆盖 dllDir，
+        /// 不重置就会在混淆产物上再混淆一次。
+        /// </summary>
+        private static void ResetToFreshBuild(string dllDir, string[] names)
+        {
+            var scriptDir = Path.Combine(
+                Directory.GetCurrentDirectory(), "Library", "ScriptAssemblies");
+            if (!Directory.Exists(scriptDir))
+            {
+                return;
+            }
+
+            foreach (var name in names)
+            {
+                var fresh = Path.Combine(scriptDir, name + ".dll");
+                if (!File.Exists(fresh))
+                {
+                    continue;
+                }
+
+                var target = Path.Combine(dllDir, name + ".dll");
+                try
+                {
+                    File.Copy(fresh, target, true);
+                }
+                catch (Exception e)
+                {
+                    Debug.LogWarning($"[Obfuscate] 重置 {name}.dll 失败: {e.Message}");
+                }
+            }
+        }
+
+        /// <summary>目录短标识，用于给判重标记文件命名（不同目录互不干扰）。</summary>
+        private static string DirTag(string dir)
+        {
+            var full = Path.GetFullPath(dir);
+            using var md5 = System.Security.Cryptography.MD5.Create();
+            var hash = md5.ComputeHash(System.Text.Encoding.UTF8.GetBytes(full));
+            return BitConverter.ToString(hash, 0, 6).Replace("-", "");
+        }
+
+        /// <summary>
+        /// 删掉上一次混淆的 mapping 文件。
+        ///
+        /// Obfuz 的 RenameRecordMap 会先加载旧 mapping，在旧名基础上再改名，
+        /// 多轮下来 mapping 与 DLL 就对不上（入口名反射失败）。
+        /// 删了才能保证每次 mapping 与产物一致。
+        /// </summary>
+        private static void DeleteOldMapping(ObfuzSettings settings)
+        {
+            try
+            {
+                var sym = settings.symbolObfusSettings;
+                if (sym == null)
+                {
+                    return;
+                }
+
+                foreach (var file in new[] { sym.symbolMappingFile, sym.debugSymbolMappingFile })
+                {
+                    if (!string.IsNullOrEmpty(file) && File.Exists(file))
+                    {
+                        File.Delete(file);
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[Obfuscate] 删除旧 mapping 失败: {e.Message}");
+            }
         }
 
         /// <summary>

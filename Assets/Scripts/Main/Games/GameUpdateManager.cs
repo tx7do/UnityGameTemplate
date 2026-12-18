@@ -178,7 +178,7 @@ namespace Main.Games
         /// <returns>true 表示全部校验通过（或注册表未声明 MD5，无从校验）</returns>
         public static bool VerifyLocal(GameInfo game, Action<string> onLog = null)
         {
-            var log = onLog ?? Debug.Log;
+            var log = onLog ?? AddressablesCrypto.CryptoLog.Info;
             if (game?.dlls == null || game.dlls.Count == 0)
             {
                 return true;

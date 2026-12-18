@@ -35,6 +35,13 @@ namespace AddressablesCrypto.Editor
 
         private static void EncryptBundlesAfterBuild(AddressableAssetSettings settings)
         {
+            // 总开关下的子开关：关了就不加密 Bundle（但 DLL 照旧）
+            if (CryptoSettings.Instance != null && !CryptoSettings.Instance.EncryptBundles)
+            {
+                Debug.Log("[Crypto] 跳过 Bundle 加密：EncryptBundles 已关闭");
+                return;
+            }
+
             if (!CryptoFileEncryptor.TryGetBuildContext(out var key, out var provider, out var reason))
             {
                 Debug.Log($"[Crypto] 跳过 Bundle 加密：{reason}");

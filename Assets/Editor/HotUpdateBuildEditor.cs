@@ -210,6 +210,10 @@ namespace EditorTools
             {
                 Debug.Log("===== 开始热更新打包 =====");
 
+                // 每次打包重新取版本号：一次打包内（两次 BuildRegistry）用同一个 version，
+                // 保证两份 games.json 的 cryptoKey 一致
+                _lastBuildVersion = null;
+
                 // 1. 生成 HybridCLR 必要文件（link.xml、AOT 引用、方法桥接）
                 Debug.Log("[1/6] 执行 HybridCLR Generate/All");
                 GenerateHybridCLRAll();
@@ -531,8 +535,13 @@ namespace EditorTools
         /// </summary>
         private static GameRegistry BuildRegistry(GameDefinitionFile file)
         {
-            var version = DateTime.Now.ToString("yyyyMMddHHmmss");
-            _lastBuildVersion = version;
+            // 一次打包内 version 必须固定：
+            //
+            // BuildRegistry 在打包流程里被调两次（拷 StreamingAssets + 生成服务器输出）。
+            // 每次现取时间戳 → 两份 games.json 的 version 不同 → 密钥按版本轮换时
+            // 算出的 cryptoKey 也不同。而 DLL 加密用的是最后一次的密钥，
+            // 于是 StreamingAssets 那份 games.json 里的 key 解不开自己的 DLL。
+            var version = _lastBuildVersion ??= DateTime.Now.ToString("yyyyMMddHHmmss");
 
             var registry = new GameRegistry
             {

@@ -275,8 +275,11 @@ namespace Main
 
         /// <summary>
         /// 读取 StreamingAssets 下的文件（也可用于读内置 games.json）。
-        /// Android 平台 StreamingAssets 在 apk 内，必须经 UnityWebRequest 读取；
-        /// 调用方保证主线程，这里同步等待完成。
+        /// Android 平台 StreamingAssets 在 apk 内，必须经 UnityWebRequest 读取。
+        ///
+        /// 注意：这里是同步 API，调用方必须在主线程（UnityWebRequest 的完成
+        /// 靠引擎循环推进，而引擎循环就在主线程）。忙等期间引擎仍能推进请求，
+        /// 所以能工作；但不要在工作线程调它。
         /// </summary>
         /// <param name="log">日志回调，传 null 则静默</param>
         public static byte[] ReadStreamingBytes(string path, Action<string> log)

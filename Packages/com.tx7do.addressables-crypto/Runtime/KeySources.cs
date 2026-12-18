@@ -49,20 +49,36 @@ namespace AddressablesCrypto
         private byte[] _key;
 
         /// <summary>
-        /// 用注册表里的密钥与版本号构造。
+        /// 用注册表里的密钥构造。
+        ///
+        /// **这里不再派生**：写进 games.json 的 cryptoKey 已经是最终密钥
+        /// （开启轮换时，构建期已经把它算成 Hash(Key + version) 写进去了）。
+        /// 若这里再派生一次，就会变成 Hash(Hash(Key|version) + version)，
+        /// 与构建期加密用的密钥对不上 → 解不开。
         /// </summary>
-        /// <param name="registryKey">games.json 里的 cryptoKey</param>
-        /// <param name="version">注册表 version，开启轮换时参与派生</param>
-        /// <param name="rotateByVersion">是否按版本轮换</param>
-        public void Configure(string registryKey, string version, bool rotateByVersion)
+        /// <param name="registryKey">games.json 里的 cryptoKey（已派生的最终密钥）</param>
+        public void Configure(string registryKey)
         {
-            if (string.IsNullOrEmpty(registryKey))
+            _key = string.IsNullOrEmpty(registryKey)
+                ? null
+                : Encoding.UTF8.GetBytes(registryKey);
+        }
+
+        /// <summary>
+        /// 带版本轮换的构造（构建期/测试用）：由主密钥与版本号派生出最终密钥。
+        /// 与构建期 <c>HotUpdateBuildEditor.ResolveRegistryCryptoKey</c> 的算法一致。
+        /// </summary>
+        public void Configure(string masterKey, string version, bool rotateByVersion)
+        {
+            if (string.IsNullOrEmpty(masterKey))
             {
                 _key = null;
                 return;
             }
 
-            _key = KeyDerivation.FromString(registryKey, rotateByVersion ? version : null);
+            Configure(rotateByVersion
+                ? KeyDerivation.HashHex(masterKey + "|" + version)
+                : masterKey);
         }
 
         /// <summary>返回副本：调用方用完即擦，不会把来源自己的密钥擦掉。</summary>

@@ -197,7 +197,7 @@ namespace AddressablesCrypto.Editor
             }
 
             var dir = Path.Combine(Directory.GetCurrentDirectory(), "Assets", "StreamingAssets");
-            var count = CryptoFileEncryptor.EncryptDirectory(dir, "*.dll.bytes", key, provider);
+            var count = CryptoFileEncryptor.EncryptDirectory(dir, "*.dll", key, provider);
             Debug.Log($"[Crypto] 已加密 {count} 个 DLL");
         }
 

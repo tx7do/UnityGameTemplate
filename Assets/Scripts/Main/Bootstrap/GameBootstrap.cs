@@ -148,9 +148,12 @@ namespace Main.Bootstrap
 
             // 注册表里的加密密钥（若配置启用了 UseRegistryKey）。
             // 必须早于任何加密资源的加载，所以放在这里而不是进入游戏时。
+            //
+            // 注：cryptoKey 已经是最终密钥（开启按版本轮换时，构建期已把它
+            // 算成 Hash(Key + version) 写进去了），这里直接用，不再派生。
             if (!string.IsNullOrEmpty(registry.cryptoKey))
             {
-                AddressablesCrypto.CryptoSettings.ApplyRegistryKey(registry.cryptoKey, registry.version);
+                AddressablesCrypto.CryptoSettings.ApplyRegistryKey(registry.cryptoKey);
                 Log("已应用注册表下发的加密密钥");
             }
 

@@ -79,6 +79,7 @@ namespace AddressablesCrypto
 
                 // 密钥流同样是明文材料，用完擦掉
                 Array.Clear(keyStream, 0, keyStream.Length);
+                Array.Clear(counterBlock, 0, counterBlock.Length);
             }
             finally
             {

@@ -27,9 +27,20 @@ namespace AddressablesCrypto
 
             for (var i = 0; i < count; i++)
             {
-                var keyByte = key[(int)((streamOffset + i) % keyLen)];
-                buffer[offset + i] ^= (byte)(keyByte ^ PositionByte(streamOffset + i));
+                var pos = streamOffset + i;
+                var keyByte = key[(int)(pos % keyLen)];
+                buffer[offset + i] ^= (byte)(keyByte ^ PositionByte(pos));
             }
+        }
+
+        /// <summary>推进一次 xorshift64。</summary>
+        private static ulong Advance(ulong k)
+        {
+            k ^= k >> 12;
+            k ^= k << 25;
+            k ^= k >> 27;
+            k *= 0x2545F4914F6CDD1DUL;
+            return k;
         }
 
         /// <summary>
@@ -39,22 +50,18 @@ namespace AddressablesCrypto
         /// 所以异或的强度全压在「key 循环」那部分上：拿到一小段已知明文，
         /// 剥掉位置序列就能反推出 key 循环，进而解出全文。
         /// 这正是异或不如 AES-CTR 的地方（AES 的密钥流由 AES 产生，推不出下一块）。
+        ///
+        /// **每 8 字节一个块，块号直接作种子（O(1)）**：
+        /// 早先的写法是「从偏移 0 累计推进 pos/8 次」，每字节都重算 → O(n²)，
+        /// 几 MB 的 Bundle 要跑十几秒。现在每个字节只算一次 xorshift。
         /// </summary>
         public static byte PositionByte(long streamOffset)
         {
-            // 种子只用 streamOffset，不能掺 key.Length ——
+            // 种子只用块号，不能掺 key.Length ——
             // 加密用的密钥（已混 salt）比解密用的长，掺长度会两边种子不一致。
-            var k = unchecked((ulong)streamOffset * 0x9E3779B97F4A7C15UL + 0x9E3779B9UL);
-
-            // 从偏移 0 累计推进：每 8 字节推进一次（与原先的逐字节循环等价）
-            var steps = streamOffset / 8;
-            for (long s = 0; s <= steps; s++)
-            {
-                k ^= k >> 12;
-                k ^= k << 25;
-                k ^= k >> 27;
-                k *= 0x2545F4914F6CDD1DUL;
-            }
+            var block = (ulong)(streamOffset / 8);
+            var k = unchecked(block * 0x9E3779B97F4A7C15UL + 0x9E3779B9UL);
+            k = Advance(k);
 
             return (byte)(k >> 32);
         }

@@ -78,6 +78,19 @@ namespace AddressablesCrypto.Editor
                     failures++;
                 }
 
+                // 构建期写进 games.json 的 cryptoKey（已派生）→ 运行期 Configure 直接用它，
+                // 不能再派生一次（否则变成 Hash(Hash(Key|version)|version)，解不开）
+                var written = KeyDerivation.HashHex("master" + "|" + "v1");
+                var runtime = new RegistryKeySource();
+                runtime.Configure(written);
+
+                var expect = System.Text.Encoding.UTF8.GetBytes(written);
+                if (!runtime.GetKeyBytes().SequenceEqual(expect))
+                {
+                    Debug.LogError("[KeySrc] 运行期对注册表密钥二次派生（构建期与运行期对不上）");
+                    failures++;
+                }
+
                 Debug.Log("[KeySrc] 密钥轮换 OK");
             }
 

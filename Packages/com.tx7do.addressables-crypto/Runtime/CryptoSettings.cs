@@ -46,8 +46,8 @@ namespace AddressablesCrypto
         [Tooltip("按版本轮换密钥：实际密钥 = Hash(密钥 + 注册表 version)。一次泄露不毁全部。")]
         public bool RotateKeyByVersion;
 
-        [Tooltip("去掉自描述头：文件里只剩 5 字节魔数，不写 salt/长度/算法细节。" +
-                 "攻击者拿不到元数据，但运行期无法做长度校验，换算法要全量重打。")]
+        [Tooltip("去掉自描述头：文件里只剩 9 字节（魔数+算法+salt），不写长度。" +
+                 "攻击者拿不到长度元数据，但运行期无法做长度校验，换算法要全量重打。")]
         public bool StripHeader;
 
         [Tooltip("开启反调试检测（检测到调试器时打日志，可选直接中断加载）。" +
@@ -122,7 +122,9 @@ namespace AddressablesCrypto
 
             if (settings.UseRegistryKey)
             {
-                chain.Add(new RegistryKeySource());
+                var registry = new RegistryKeySource();
+                AutoConfigureRegistryKey(registry);
+                chain.Add(registry);
             }
 
             // Embedded 始终垫底：Key 为空时它自然不就绪，不会干扰上层
@@ -131,6 +133,41 @@ namespace AddressablesCrypto
             chain.Add(embedded);
 
             return chain;
+        }
+
+        /// <summary>
+        /// Editor 下自动从内置 games.json 读 cryptoKey 并应用。
+        ///
+        /// 为什么需要：真机流程里是 GameBootstrap 拿到清单后调 ApplyRegistryKey，
+        /// 但 Editor 下不走 GameBootstrap（菜单工具、测试直接调 CryptoRuntime），
+        /// 没人给 RegistryKeySource 填密钥 → 链上它永远不就绪 → 回落到 Embedded。
+        /// 而打包时用的是 registry key，两边就对不上（工具/测试解密解不开）。
+        /// </summary>
+        private static void AutoConfigureRegistryKey(RegistryKeySource registry)
+        {
+#if UNITY_EDITOR
+            try
+            {
+                var path = System.IO.Path.Combine(
+                    UnityEngine.Application.streamingAssetsPath, "games.json");
+                if (!System.IO.File.Exists(path))
+                {
+                    return;
+                }
+
+                var json = System.IO.File.ReadAllText(path);
+                var match = System.Text.RegularExpressions.Regex.Match(
+                    json, "\"cryptoKey\"\\s*:\\s*\"([^\"]*)\"");
+                if (match.Success)
+                {
+                    registry.Configure(match.Groups[1].Value);
+                }
+            }
+            catch
+            {
+                // Editor 下读不到就算了，自然回落到 Embedded
+            }
+#endif
         }
 
         /// <summary>
@@ -183,9 +220,12 @@ namespace AddressablesCrypto
         }
 
         /// <summary>
-        /// 注册表下发密钥后调用（由 GameUpdateManager 在拿到 games.json 时触发）。
+        /// 注册表下发密钥后调用（由 GameBootstrap 在拿到 games.json 时触发）。
+        ///
+        /// registryKey 已经是最终密钥（开启轮换时构建期已把它算好写进 games.json），
+        /// 这里直接用，不再派生。
         /// </summary>
-        public static void ApplyRegistryKey(string registryKey, string version)
+        public static void ApplyRegistryKey(string registryKey, string version = null)
         {
             var settings = Instance;
             if (settings == null || string.IsNullOrEmpty(registryKey))
@@ -198,7 +238,7 @@ namespace AddressablesCrypto
             {
                 if (chain.SourceAt(i) is RegistryKeySource registry)
                 {
-                    registry.Configure(registryKey, version, settings.RotateKeyByVersion);
+                    registry.Configure(registryKey);
                     return;
                 }
             }
