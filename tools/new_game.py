@@ -7,10 +7,10 @@
 之后在 Unity 里：
   1. 打开 Assets/AddressableAssets/Games/<gameId>/Scenes/Main.unity 搭场景
   2. 菜单 HotUpdate/1 + Addressables/2 打包
-  3. 菜单 Tools/Addressables/把新场景加入默认组（登记场景为 Addressable）
+完成。
 
-脚本同时会在 Assets/Editor/GameScenes.json 里登记新场景（见该文件注释），
-「把新场景加入默认组」菜单读它来批量登记，所以登记后无需手动拖 AssetGroup。
+脚本会在 Assets/Editor/GameScenes.json 里登记新场景（地址/label 与目录约定一致，
+打包时自动按目录约定标记为 Addressable，无需手工拖 AssetGroup）。
 """
 
 import json
@@ -380,9 +380,8 @@ def main() -> int:
 
     print("\n下一步：")
     print(f"  1. 在 Unity 中打开 Assets/AddressableAssets/Games/{game_id}/Scenes/Main.unity 搭场景")
-    print("  2. 菜单 Tools/Addressables/把新场景加入默认组（登记为 Addressable）")
-    print("  3. 菜单 HotUpdate/1. Build HotUpdate Package")
-    print("  4. 菜单 HotUpdate/Addressables/2. Build Addressables")
+    print("  2. 菜单 HotUpdate/1. Build HotUpdate Package")
+    print("  3. 菜单 HotUpdate/Addressables/2. Build Addressables")
     return 0
 
 
