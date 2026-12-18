@@ -27,8 +27,20 @@ namespace PlayModeTests
             Localization.Init();
             DefaultLocalization.Register();
             EventBus.Clear();
+            SaveSystem.ResetForTests();
             SaveSystem.Delete(SaveKey);
+            SaveSystem.DeleteSlot(1);
             SampleGame.ResetForTests();
+
+            // 上一用例的常驻 UI（[SampleGameUI]）可能还活着：清空 EventBus 后它已经掉订阅，
+            // 但 Awake 不会重跑，所以这里把它销毁，让下一用例的 SampleGame.Enter() 重新建一个
+            // 带完整订阅的 UI。不这么做的话，用例顺序一变就会出现「UI 在但收不到事件」。
+            var stale = GameObject.Find("[SampleGameUI]");
+            if (stale != null)
+            {
+                Object.Destroy(stale);
+            }
+
             yield return null;
         }
 
@@ -38,7 +50,9 @@ namespace PlayModeTests
             Localization.ResetForTests();
             yield return null;
             EventBus.Clear();
+            SaveSystem.ResetForTests();
             SaveSystem.Delete(SaveKey);
+            SaveSystem.DeleteSlot(1);
         }
 
         [Test]
@@ -214,6 +228,61 @@ namespace PlayModeTests
 
             Assert.AreEqual(1, SampleGame.State.levelIndex);
             Assert.AreEqual("第二关", Object.FindFirstObjectByType<LevelMarker>().levelName);
+        }
+
+        [Test]
+        public void SwitchSlot_LoadsThatSlotsSave()
+        {
+            // 槽 0 存 2 分，槽 1 存 0 分
+            SampleGame.AddScore();
+            SampleGame.AddScore();
+            Assert.AreEqual(2, SampleGame.State.score);
+
+            SaveSystem.Save(1, SaveKey, new SampleState { score = 7, levelIndex = 1 });
+
+            SampleGame.SwitchSlot(1);
+
+            Assert.AreEqual(1, SampleGame.ActiveSlot);
+            Assert.AreEqual(7, SampleGame.State.score, "换槽后应读到槽 1 的存档");
+            Assert.AreEqual(1, SampleGame.State.levelIndex);
+
+            SampleGame.SwitchSlot(0);
+            Assert.AreEqual(2, SampleGame.State.score, "切回槽 0 应读回原档");
+        }
+
+        [Test]
+        public void SwitchSlot_EmptySlot_StartsFromDefaults()
+        {
+            SampleGame.AddScore();
+            SampleGame.AddScore();
+
+            SampleGame.SwitchSlot(1);
+
+            Assert.AreEqual(0, SampleGame.State.score, "空槽应是一份全新存档");
+            Assert.AreEqual(0, SampleGame.State.levelIndex);
+        }
+
+        [UnityTest]
+        public IEnumerator SlotButton_ShowsCurrentSlot()
+        {
+            SampleGame.Enter();
+            yield return new WaitForSecondsRealtime(1.5f);
+
+            var view = GameObject.Find("[SampleGameUI]");
+            Assert.NotNull(view);
+            Assert.AreEqual(1, EventBus.Count<SampleEvents.ScoreChanged>(), "示例 UI 应已订阅分数事件");
+
+            var slot = view.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true)
+                .FirstOrDefault(t => t.name == "Label" && t.transform.parent != null &&
+                                     t.transform.parent.name == "SlotButton");
+            Assert.NotNull(slot, "示例 UI 应有存档槽按钮");
+            Assert.AreEqual("存档 0", slot.text);
+
+
+            SampleGame.SwitchSlot(2);
+            yield return null;
+
+            Assert.AreEqual("存档 2", slot.text, "切槽后按钮文案应跟着刷新");
         }
     }
 }

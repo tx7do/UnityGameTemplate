@@ -49,6 +49,23 @@ namespace HotUpdate.Game
             _state = null;
         }
 
+        /// <summary>
+        /// 切换存档槽（多档存档）：换到别的槽后内存态作废，下一次访问 State 会读新槽的档。
+        /// 只切「当前槽」，不主动重新进场景；要立刻按新档刷新界面再调 <see cref="Enter"/>。
+        /// </summary>
+        public static void SwitchSlot(int slot)
+        {
+            SaveSystem.SwitchSlot(slot);
+            _state = null;
+
+            // 换槽 = 换一整套存档：广播一次新槽的分数，让已经挂着的 UI 立刻显示新档的数
+            // （没有订阅方时 Publish 是空操作，不会出错）
+            EventBus.Publish(new SampleEvents.ScoreChanged(State.score));
+        }
+
+        /// <summary>当前存档槽（0 起）。</summary>
+        public static int ActiveSlot => SaveSystem.ActiveSlot;
+
         /// <summary>进入示例玩法：读档、挂 UI、进第一关。</summary>
         public static void Enter()
         {

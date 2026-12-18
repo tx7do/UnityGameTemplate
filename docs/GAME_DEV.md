@@ -233,6 +233,42 @@ var data = SaveSystem.Load<SaveData>("slot0");
 写在 `persistentDataPath/save/`，先写临时文件再替换，中途杀进程不会损坏。
 别把存档写进 `StreamingAssets`（只读）。
 
+### 多档存档（槽位）
+
+`SaveSystem` 内置 0..99 共 100 个槽位，**槽 0 就是默认槽**（等价于老的单档行为，老存档原地兼容）：
+
+```
+persistentDataPath/save/
+├── {key}.json          ← 槽 0（默认槽）
+└── slot_1/{key}.json   ← 槽 1
+    slot_2/{key}.json   ← 槽 2 …
+```
+
+```csharp
+SaveSystem.Init();                  // 启动时调一次：从 PlayerPrefs 恢复上次的当前槽
+SaveSystem.ActiveSlot = 2;          // 切换当前槽（落盘到 PlayerPrefs，下次启动还是它）
+SaveSystem.SwitchSlot(2);           // 同上，另外广播 SaveEvents.SlotChanged(2)
+
+SaveSystem.Save("sample_game", d);  // 读写都作用于「当前槽」
+SaveSystem.Load<SaveData>("sample_game");
+SaveSystem.Save(1, "sample_game", d);   // 也可以显式指定槽
+SaveSystem.Load<SaveData>(1, "sample_game");
+
+SaveSystem.ListSlots();             // 有存档的槽（含恒存在的槽 0），升序
+SaveSystem.SlotHasAny(1);           // 某槽里有没有存档
+SaveSystem.DeleteSlot(1);           // 清空某个槽
+SaveSystem.SlotDir(1);              // 槽目录（槽 0 是 save/ 根，其它是 save/slot_N/）
+```
+
+- **换槽 = 换一整套数据**：每个 key 在每个槽里是独立文件，互不影响；`GameSettings`、
+  `AudioManager` 的存档也按槽分开（它们走的是 `SaveSystem` 的当前槽）。
+- **切槽后要自己刷新界面**：`SaveSystem.SwitchSlot` 会广播 `SaveEvents.SlotChanged`，
+  订阅它刷新即可（示例玩法 `LevelView` 的左上角「存档 N」按钮就是这么做的：
+  点一下切到下一个槽，再走一次 `SampleGame.Enter()` 按新档刷新）。
+- **示例玩法里的切槽**：`SampleGame.SwitchSlot(n)`（内部调 `SaveSystem.SwitchSlot` + 丢弃
+  内存态 + 广播新档分数），`SampleGame.ActiveSlot` 读当前槽。
+- 多档存档不需要额外配置：槽 0 就是老目录，不迁移、不改文件名。
+
 ## 必须知道的坑
 
 **热更脚本不能挂在主包资源上。** 主包预制体引用热更组件，序列化时会丢脚本变 Missing。
@@ -270,7 +306,7 @@ var data = SaveSystem.Load<SaveData>("slot0");
 | 程序集 | 覆盖 |
 |--------|------|
 | `EditorTests` | 清单契约（`GameRegistryTests`）、版本门禁（`VersionUtilsTests`）、MD5/加密（`CryptoUtilsTests`）、事件总线（`EventBusTests`）、缓动曲线（`TweenTests`）、热更配置（`HotUpdateConfigTests`）、更新管理（`GameUpdateManagerTests`）、混淆映射（`ObfuzMappingReaderTests`）、加载器（`HotUpdateLoaderTests`）、平台判定（`PlatformUtilsTests`）、服务端密钥注入（`CryptoKeyFetcherTests`）、返回大厅契约（`GameBootstrapTests`）、屏幕日志（`ConsoleToScreenTests`）、多语言（`LocalizationTests`） |
-| `PlayModeTests` | 端到端冒烟（`HotUpdateFlowSmokeTests`）、对象池（`ObjectPoolTests`）、最小示例（`SampleGameTests`）、存档（`SaveSystemTests`）、暂停（`GamePauseTests`）、补间运行时（`TweenRuntimeTests`）、加载遮罩（`LoadingOverlayTests`）、切关流程（`GameFlowTests`）、过渡遮罩（`ScreenFaderTests`）、热更界面（`PatchUITests`）、游戏大厅（`GameHallUITests`）、音频管理（`AudioManagerTests`）、服务端密钥拉取（`CryptoKeyFetcherTests`）、玩家设置（`GameSettingsTests`）、启动期设置面板（`SettingsPanelTests`） |
+| `PlayModeTests` | 端到端冒烟（`HotUpdateFlowSmokeTests`）、对象池（`ObjectPoolTests`）、最小示例（`SampleGameTests`）、存档与多档槽位（`SaveSystemTests`）、暂停（`GamePauseTests`）、补间运行时（`TweenRuntimeTests`）、加载遮罩（`LoadingOverlayTests`）、切关流程（`GameFlowTests`）、过渡遮罩（`ScreenFaderTests`）、热更界面（`PatchUITests`）、游戏大厅（`GameHallUITests`）、音频管理（`AudioManagerTests`）、服务端密钥拉取（`CryptoKeyFetcherTests`）、玩家设置（`GameSettingsTests`）、启动期设置面板（`SettingsPanelTests`） |
 
 改了 `games.json` 结构、版本比较、事件总线或缓动逻辑后，跑一遍 `Window → General → Test Runner`。
 

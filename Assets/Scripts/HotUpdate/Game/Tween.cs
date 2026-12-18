@@ -148,8 +148,11 @@ namespace HotUpdate.Game
         }
     }
 
-    /// <summary>补间协程宿主：隐藏的 DontDestroyOnLoad 对象，首次使用时创建。</summary>
-    internal sealed class TweenRunner : MonoBehaviour
+    /// <summary>
+    /// 补间协程宿主：隐藏的 DontDestroyOnLoad 对象，首次使用时创建。
+    /// 公开类是为了让测试程序集能调 <see cref="StopAll"/>。
+    /// </summary>
+    public sealed class TweenRunner : MonoBehaviour
     {
         private static TweenRunner _instance;
 
@@ -163,6 +166,15 @@ namespace HotUpdate.Game
             }
 
             return new CoroutineHandle(_instance, _instance.StartCoroutine(routine));
+        }
+
+        /// <summary>停掉所有正在播放的补间（UI 销毁前调用，避免回调去碰已销毁的对象）。</summary>
+        public static void StopAll()
+        {
+            if (_instance != null)
+            {
+                _instance.StopAllCoroutines();
+            }
         }
 
         private void OnDestroy()

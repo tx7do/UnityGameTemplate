@@ -141,5 +141,20 @@ namespace PlayModeTests
                 Time.timeScale = 1f;
             }
         }
+
+        [UnityTest]
+        public IEnumerator StopAll_CancelsRunningTweens()
+        {
+            var go = new GameObject("tween_stop_all_ut");
+            var completed = 0;
+
+            Tween.ScaleTo(go.transform, Vector3.one * 2f, 0.5f, Tween.Ease.Linear, () => completed++);
+            TweenRunner.StopAll();
+
+            yield return new WaitForSecondsRealtime(0.6f);
+
+            Assert.AreEqual(0, completed, "StopAll 之后补间不应再跑到完成回调");
+            Object.Destroy(go);
+        }
     }
 }

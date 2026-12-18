@@ -42,6 +42,7 @@ namespace Main.UI
             ["ui.sample.add"] = "加一分",
             ["ui.sample.next"] = "下一关",
             ["ui.sample.reset"] = "重置",
+            ["ui.sample.slot"] = "存档 {0}",
         };
 
         /// <summary>英文对照（只覆盖框架自带界面）。</summary>
@@ -74,6 +75,7 @@ namespace Main.UI
             ["ui.sample.add"] = "Add 1",
             ["ui.sample.next"] = "Next Level",
             ["ui.sample.reset"] = "Reset",
+            ["ui.sample.slot"] = "Slot {0}",
         };
 
         /// <summary>把默认文案登记进 Localization（幂等，可重复调用）。</summary>

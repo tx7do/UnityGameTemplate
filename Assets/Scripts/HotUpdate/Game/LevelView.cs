@@ -36,6 +36,7 @@ namespace HotUpdate.Game
         private TextMeshProUGUI _addLabel;
         private TextMeshProUGUI _nextLabel;
         private TextMeshProUGUI _resetLabel;
+        private TextMeshProUGUI _slotLabel;
         private Image _levelPanel;
         private Button _addButton;
         private int _levelIndex;
@@ -68,6 +69,7 @@ namespace HotUpdate.Game
         private void OnEnable()
         {
             EventBus.Subscribe<SampleEvents.ScoreChanged>(OnScoreChanged);
+            EventBus.Subscribe<SaveEvents.SlotChanged>(OnSlotChanged);
             SceneManager.sceneLoaded += OnSceneLoaded;
             Localization.LanguageChanged += OnLanguageChanged;
         }
@@ -75,8 +77,12 @@ namespace HotUpdate.Game
         private void OnDisable()
         {
             EventBus.Unsubscribe<SampleEvents.ScoreChanged>(OnScoreChanged);
+            EventBus.Unsubscribe<SaveEvents.SlotChanged>(OnSlotChanged);
             SceneManager.sceneLoaded -= OnSceneLoaded;
             Localization.LanguageChanged -= OnLanguageChanged;
+
+            // 正在销毁：把仍在飞的补间停掉，否则下一帧它会去碰已经销毁的 RectTransform
+            TweenRunner.StopAll();
         }
 
         private void OnDestroy()
@@ -110,11 +116,36 @@ namespace HotUpdate.Game
             {
                 _resetLabel.text = Localization.Get("ui.sample.reset");
             }
+
+            RefreshSlot();
+        }
+
+        /// <summary>刷新存档槽按钮文案（多档存档：点一下切到下一个槽）。</summary>
+        private void RefreshSlot()
+        {
+            if (_slotLabel != null)
+            {
+                _slotLabel.text = string.Format(Localization.Get("ui.sample.slot"), SampleGame.ActiveSlot);
+            }
+        }
+
+        private void OnSlotClicked()
+        {
+            // 切到下一个槽（0..MaxSlot 循环）。换槽 = 换一整套存档数据，
+            // 所以分数/关卡都要按新槽的档重新刷新，再走一次进入流程把场景切到新档的关卡。
+            SampleGame.SwitchSlot(SampleGame.ActiveSlot + 1);
+            RefreshSlot();
+            SampleGame.Enter();
         }
 
         private void OnScoreChanged(SampleEvents.ScoreChanged evt)
         {
             RefreshScore(evt.score);
+        }
+
+        private void OnSlotChanged(SaveEvents.SlotChanged evt)
+        {
+            RefreshSlot();
         }
 
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -216,6 +247,12 @@ namespace HotUpdate.Game
             var reset = CreateButton(buttons.transform, "ResetButton", string.Empty, ButtonResetColor, SampleGame.ResetProgress);
             _resetLabel = FindLabel(reset);
             SetBox(reset.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(240f, 64f));
+
+            // 存档槽（多档存档）：左上角显示当前槽，点一下切下一个槽
+            var slotButton = CreateButton(root.transform, "SlotButton", string.Empty, ButtonResetColor, OnSlotClicked);
+            _slotLabel = FindLabel(slotButton);
+            SetBox(slotButton.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -24f), new Vector2(180f, 56f));
+            RefreshSlot();
 
             // 底部提示
             _hintText = CreateText(root.transform, "Hint", 16, SubTextColor, TextAnchor.MiddleCenter);

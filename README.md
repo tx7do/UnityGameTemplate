@@ -39,6 +39,7 @@ python tools/new_game.py mygame "我的游戏"   # 或 Unity 菜单 Game/新建�
 | 场景内容探针（验证热更闭环，可删） | `Assets/Scripts/HotUpdate/Game/SceneProbe.cs`、`SmokeProbe.cs` |
 | 玩家设置（音乐/音效/震动开关，落盘 + 事件） | `Assets/Scripts/HotUpdate/Game/GameSettings.cs` |
 | 多语言（文案表 + 切换 + 事件，界面文案已接入） | `Assets/Scripts/Common/Localization/Localization.cs` |
+| 多档存档（0..99 槽位，切换/枚举/清空） | `Assets/Scripts/HotUpdate/Game/SaveSystem.cs` |
 | 最小可玩示例（加分/存档/切关卡，可删） | `Assets/Scripts/HotUpdate/Game/SampleGame.cs`、`LevelView.cs`、`LevelMarker.cs` |
 | 新建游戏脚手架 | `tools/new_game.py`、菜单 `Game/新建游戏…` |
 | 一键 CI | `tools/ci.sh`（EditMode 单测 → 热更打包 → 起本地服务器 → PlayMode 冒烟） |

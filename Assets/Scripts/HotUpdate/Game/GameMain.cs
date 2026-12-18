@@ -36,6 +36,9 @@ namespace HotUpdate.Game
             _initialized = true;
             Application.targetFrameRate = 60;
 
+            // 多档存档：从 PlayerPrefs 恢复上次选中的存档槽（槽 0 是默认槽，等价于老的单档行为）
+            SaveSystem.Init();
+
             // 在这里初始化你的游戏：读存档、连服务器、预热对象池、注册系统……
             Debug.Log("[GameMain] 游戏初始化");
 

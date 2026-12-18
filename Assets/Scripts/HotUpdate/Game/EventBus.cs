@@ -69,6 +69,12 @@ namespace HotUpdate.Game
             }
         }
 
+        /// <summary>某类事件当前有几个订阅者（诊断/测试用）。</summary>
+        public static int Count<T>()
+        {
+            return Handlers.TryGetValue(typeof(T), out var list) ? list.Count : 0;
+        }
+
         /// <summary>清空所有订阅（游戏退出时调用，避免跨游戏残留）。</summary>
         public static void Clear()
         {
