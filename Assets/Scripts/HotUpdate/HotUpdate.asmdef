@@ -3,6 +3,7 @@
     "rootNamespace": "HotUpdate",
     "references": [
         "Common",
+        "Unity.TextMeshPro",
         "Obfuz.Runtime",
         "Unity.Addressables",
         "Unity.ResourceManager"

@@ -22,7 +22,8 @@ ASMDEF_TEMPLATE = """{{
     "references": [
         "Common",
         "Unity.Addressables",
-        "Unity.ResourceManager"
+        "Unity.ResourceManager",
+        "Unity.TextMeshPro"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

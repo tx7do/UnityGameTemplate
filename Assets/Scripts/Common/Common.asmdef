@@ -1,7 +1,9 @@
 {
     "name": "Common",
     "rootNamespace": "Common",
-    "references": [],
+    "references": [
+        "Unity.TextMeshPro"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

@@ -3,6 +3,7 @@
     "rootNamespace": "",
     "references": [
         "Common",
+        "Unity.TextMeshPro",
         "Unity.Addressables",
         "Unity.ResourceManager"
     ],
