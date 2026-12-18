@@ -79,10 +79,26 @@ namespace Main
 
                 try
                 {
-                    var assembly = Assembly.Load(bytes);
-                    LoadedOrder.Add(assembly);
-                    LoadedNames.Add(assemblyName);
-                    log($"[HotUpdateLoader] 已加载程序集: {assemblyName}");
+                    // 加载前钉住数组：这样才知道这块内存的地址，好在加载后擦 PE 头。
+                    // 不用 Marshal.GetHINSTANCE —— 动态程序集没有模块句柄（实测返回 -1）
+                    var pinned = System.Runtime.InteropServices.GCHandle.Alloc(
+                        bytes, System.Runtime.InteropServices.GCHandleType.Pinned);
+                    try
+                    {
+                        var assembly = Assembly.Load(bytes);
+
+                        // 擦掉 "MZ" 头：内存扫描工具就是靠这个特征找明文 PE 的
+                        AddressablesCrypto.PeHeaderWiper.Wipe(
+                            pinned.AddrOfPinnedObject(), bytes.Length);
+
+                        LoadedOrder.Add(assembly);
+                        LoadedNames.Add(assemblyName);
+                        log($"[HotUpdateLoader] 已加载程序集: {assemblyName}");
+                    }
+                    finally
+                    {
+                        pinned.Free();
+                    }
                 }
                 catch (Exception e)
                 {

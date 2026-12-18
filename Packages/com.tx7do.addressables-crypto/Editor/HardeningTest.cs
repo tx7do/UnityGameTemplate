@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using UnityEngine;
 
@@ -160,6 +161,93 @@ namespace AddressablesCrypto.Editor
                     catch
                     {
                         // 清理失败不影响结果
+                    }
+                }
+            }
+
+            // ── 7. 擦 PE 头：擦完程序集仍可用 ─────────────────────
+            {
+                // 拿一个真实的热更 DLL 当样本（解出来是完整 PE）
+                // 用运行期同一套取钥逻辑，别硬编码密钥
+                var dllPath = Path.Combine(Directory.GetCurrentDirectory(),
+                    "HybridCLRData", "ServerOutput", "HotUpdate.dll");
+                if (File.Exists(dllPath))
+                {
+                    var bytes = CryptoRuntime.DecryptToBody(File.ReadAllBytes(dllPath));
+                    if (bytes == null || bytes.Length < 64)
+                    {
+                        Debug.LogError("[Hardening] 样本 DLL 解不开");
+                        failures++;
+                    }
+                    else
+                    {
+                        var before = bytes[0];
+                        var handle = System.Runtime.InteropServices.GCHandle.Alloc(
+                            bytes, System.Runtime.InteropServices.GCHandleType.Pinned);
+                        try
+                        {
+                            var addr = handle.AddrOfPinnedObject();
+                            var wiped = PeHeaderWiper.Wipe(addr, bytes.Length);
+                            if (!wiped)
+                            {
+                                Debug.LogError("[Hardening] 擦 PE 头返回 false（样本不是 PE？）");
+                                failures++;
+                            }
+                            else if (Marshal.ReadByte(addr, 0) != 0)
+                            {
+                                Debug.LogError("[Hardening] 擦除后首字节不为 0");
+                                failures++;
+                            }
+                            else
+                            {
+                                Debug.Log($"[Hardening] 7. 擦 PE 头 OK（原首字节 {before:X2} → 00）");
+                            }
+                        }
+                        finally
+                        {
+                            handle.Free();
+                        }
+                    }
+                }
+                else
+                {
+                    Debug.Log("[Hardening] 7. 无样本 DLL，跳过");
+                }
+            }
+
+            // ── 8. 擦头不影响已加载程序集 ─────────────────────────
+            {
+                var dllPath = Path.Combine(Directory.GetCurrentDirectory(),
+                    "HybridCLRData", "ServerOutput", "HotUpdate.dll");
+
+                if (File.Exists(dllPath))
+                {
+                    var bytes = CryptoRuntime.DecryptToBody(File.ReadAllBytes(dllPath));
+                    if (bytes != null && bytes.Length >= 64)
+                    {
+                        var handle = System.Runtime.InteropServices.GCHandle.Alloc(
+                            bytes, System.Runtime.InteropServices.GCHandleType.Pinned);
+                        try
+                        {
+                            var assembly = System.Reflection.Assembly.Load(bytes);
+                            var before = assembly.GetTypes().Length;
+                            PeHeaderWiper.Wipe(handle.AddrOfPinnedObject(), bytes.Length);
+                            var after = assembly.GetTypes().Length;
+
+                            if (after != before || after == 0)
+                            {
+                                Debug.LogError($"[Hardening] 擦头后类型数变了 {before} → {after}");
+                                failures++;
+                            }
+                            else
+                            {
+                                Debug.Log($"[Hardening] 8. 擦头后程序集可用 OK（{after} 个类型）");
+                            }
+                        }
+                        finally
+                        {
+                            handle.Free();
+                        }
                     }
                 }
             }

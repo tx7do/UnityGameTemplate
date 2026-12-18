@@ -146,6 +146,21 @@ public static class GameMain
 
 挡不住有心人（他能连注册表一起改），挡的是「随手替换」和「下载损坏」。
 
+## 擦 PE 头
+
+热更 DLL 解密后是一份完整 PE 映像，堆上留着 `MZ` + `PE\0\0` 特征，内存扫描器一扫就能揪出来。
+`PeHeaderWiper` 把那 64 字节清零，扫描器就找不到「这里是一份 PE」。
+
+**做法**：加载前 `GCHandle.Alloc(bytes, Pinned)` 钉住数组拿到地址，
+`Assembly.Load` 之后清零那块内存的头部。
+
+**一个反直觉的点**：不能用 `Marshal.GetHINSTANCE`。
+`Assembly.Load(byte[])` 得到的是动态程序集，没有 OS 模块句柄，实测返回 `-1`。
+必须自己钉住原数组拿地址。
+
+**局限**：擦的是「我们传进去的那个数组」。`Assembly.Load` 会拷贝一份内部映像，
+那份够不着（要写得写原生插件扫堆）。所以擦掉的是最容易被抓的那一份，不是全部。
+
 ## 反调试
 
 `DetectDebugger` 开启后，加载热更 DLL 与 Bundle 前会检查是否挂着调试器：
