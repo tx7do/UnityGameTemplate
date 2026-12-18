@@ -21,6 +21,7 @@ ASMDEF_TEMPLATE = """{{
     "rootNamespace": "",
     "references": [
         "Common",
+        "HotUpdate",
         "Unity.Addressables",
         "Unity.ResourceManager",
         "Unity.TextMeshPro"
@@ -37,7 +38,8 @@ ASMDEF_TEMPLATE = """{{
 }}
 """
 
-ENTRY_TEMPLATE = """using UnityEngine;
+ENTRY_TEMPLATE = """using HotUpdate.Game;
+using UnityEngine;
 
 namespace Hot.Game.{pascal}
 {{
@@ -47,6 +49,16 @@ namespace Hot.Game.{pascal}
         public static void Run()
         {{
             Debug.Log("[{pascal}] 进入游戏");
+
+            // 返回大厅 / 退出：按 Esc（换成自己的返回逻辑）
+            // GameMain.ReturnToHall();
+
+            // 示例：订阅事件（EventBus 类型安全，退出时 GameMain.Exit 会自动 Clear）
+            // EventBus.Subscribe<int>(OnScore);
+            // 示例：创建对象池（子弹/特效/飘字）
+            // var pool = new GameObjectPool(prefab, prewarm: 10);
+            // 示例：UI 淡入
+            // Tween.FadeTo(canvasGroup, 1f, 0.2f);
         }}
 
         public static void Exit()
