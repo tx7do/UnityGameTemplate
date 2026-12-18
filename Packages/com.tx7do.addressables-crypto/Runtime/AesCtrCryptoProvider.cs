@@ -39,52 +39,73 @@ namespace AddressablesCrypto
                 return;
             }
 
+            // 派生的 AES 密钥用完就擦：它是真正用来加解密的材料，
+            // 比原始口令更值得藏 —— 拿到它可以直接还原密钥流
             var aesKey = DeriveKey(key);
 
-            // 计数器初值由起始偏移决定，保证同一位置永远是同一个密钥流
-            var counter = (ulong)(streamOffset / BlockSize);
-            var skip = (int)(streamOffset % BlockSize);
-
-            var counterBlock = new byte[BlockSize];
-            var keyStream = new byte[BlockSize];
-
-            using var aes = Aes.Create();
-            aes.Mode = CipherMode.ECB;
-            aes.Padding = PaddingMode.None;
-            aes.Key = aesKey;
-            using var encryptor = aes.CreateEncryptor();
-
-            var written = 0;
-            while (written < count)
+            try
             {
-                WriteCounter(counterBlock, counter);
-                encryptor.TransformBlock(counterBlock, 0, BlockSize, keyStream, 0);
+                // 计数器初值由起始偏移决定，保证同一位置永远是同一个密钥流
+                var counter = (ulong)(streamOffset / BlockSize);
+                var skip = (int)(streamOffset % BlockSize);
 
-                // 第一块要跳过 offset 落在块内的部分
-                var start = written == 0 ? skip : 0;
-                var run = Math.Min(BlockSize - start, count - written);
+                var counterBlock = new byte[BlockSize];
+                var keyStream = new byte[BlockSize];
 
-                for (var i = 0; i < run; i++)
+                using var aes = Aes.Create();
+                aes.Mode = CipherMode.ECB;
+                aes.Padding = PaddingMode.None;
+                aes.Key = aesKey;
+                using var encryptor = aes.CreateEncryptor();
+
+                var written = 0;
+                while (written < count)
                 {
-                    buffer[offset + written + i] ^= keyStream[start + i];
+                    WriteCounter(counterBlock, counter);
+                    encryptor.TransformBlock(counterBlock, 0, BlockSize, keyStream, 0);
+
+                    // 第一块要跳过 offset 落在块内的部分
+                    var start = written == 0 ? skip : 0;
+                    var run = Math.Min(BlockSize - start, count - written);
+
+                    for (var i = 0; i < run; i++)
+                    {
+                        buffer[offset + written + i] ^= keyStream[start + i];
+                    }
+
+                    written += run;
+                    counter++;
                 }
 
-                written += run;
-                counter++;
+                // 密钥流同样是明文材料，用完擦掉
+                Array.Clear(keyStream, 0, keyStream.Length);
+            }
+            finally
+            {
+                Array.Clear(aesKey, 0, aesKey.Length);
             }
         }
 
-        // PBKDF2 两万轮不便宜，按 key 字节缓存派生结果（同一次运行里 key 是固定的）
-        private static byte[] _cachedKey;
-
-        private static byte[] _cachedDerived;
+        // PBKDF2 两万轮不便宜，按 key 字节缓存派生结果。
+        //
+        // 缓存存的是「派生出来的 AES 密钥」—— 这比原始口令更值得藏，
+        // 拿到它可以直接还原密钥流。所以：
+        // - 每次取用都返回**副本**，调用方用完即擦，不会把缓存擦坏
+        // - 缓存本身保留（不然每次解密都要重算两万轮）
+        //
+        // 按 key 存多份而不是只存最后一份：多密钥场景（轮换、切账号）
+        // 下只缓存一份会来回失效，每次都要重算。
+        private static readonly System.Collections.Generic.Dictionary<string, byte[]> DerivedCache =
+            new System.Collections.Generic.Dictionary<string, byte[]>();
 
         /// <summary>派生 32 字节 AES 密钥。同样的 key 字节必然得到同样的结果。</summary>
+        /// <returns>副本，调用方用完应 Array.Clear</returns>
         private static byte[] DeriveKey(byte[] key)
         {
-            if (_cachedDerived != null && SameBytes(_cachedKey, key))
+            var cacheKey = Convert.ToBase64String(key);
+            if (DerivedCache.TryGetValue(cacheKey, out var cached))
             {
-                return _cachedDerived;
+                return (byte[])cached.Clone();
             }
 
             var salt = new byte[DeriveTag.Length + key.Length];
@@ -92,27 +113,10 @@ namespace AddressablesCrypto
             key.CopyTo(salt, DeriveTag.Length);
 
             using var kdf = new Rfc2898DeriveBytes(key, salt, Pbkdf2Iterations, HashAlgorithmName.SHA256);
-            _cachedDerived = kdf.GetBytes(KeySize);
-            _cachedKey = (byte[])key.Clone();
-            return _cachedDerived;
-        }
+            var derived = kdf.GetBytes(KeySize);
 
-        private static bool SameBytes(byte[] a, byte[] b)
-        {
-            if (a == null || b == null || a.Length != b.Length)
-            {
-                return false;
-            }
-
-            for (var i = 0; i < a.Length; i++)
-            {
-                if (a[i] != b[i])
-                {
-                    return false;
-                }
-            }
-
-            return true;
+            DerivedCache[cacheKey] = (byte[])derived.Clone();
+            return derived;
         }
 
         /// <summary>计数器块：前 8 字节为块序号（大端），后 8 字节为固定 nonce 前缀。</summary>

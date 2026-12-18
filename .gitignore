@@ -145,5 +145,12 @@ __pycache__/
 /Assets/Resources/CryptoSettings.asset
 /Assets/Resources/CryptoSettings.asset.meta
 
+# =====================================
+# 混淆符号映射（混淆前后名称对照，入库等于把混淆白送人）
+# 它是 Obfuz 的输入（保证改名稳定），不能删，只是不该进仓库
+# =====================================
+/Assets/Obfuz/SymbolObfus/symbol-mapping.xml
+/Assets/Obfuz/SymbolObfus/symbol-mapping.xml.meta
+
 # 编译日志
 unity_compile.log

@@ -124,6 +124,10 @@ public static class GameMain
 
 `Obfuz.Runtime` 不参与混淆（它由 AOT 侧提供，混淆它会让所有引用方都要登记）。
 
+**符号映射表不入库。** `Assets/Obfuz/SymbolObfus/symbol-mapping.xml` 是混淆前后的
+名称对照表（800+ 条），入库等于把混淆白送人。它是 Obfuz 的输入（保证改名稳定），
+不能删，已加进 `.gitignore`。
+
 **重复混淆会自动跳过。** 混淆是原地覆盖源 DLL 的，而 HybridCLR 的编译输出目录
 可能被重建。不做判重的话每打包一次就在已混淆的产物上再叠一层，类型名越滚越乱。
 混淆器把产物哈希记在 `Library/Obfuz/hotupdate-obfuscated.md5`，内容没变就跳过。
