@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using AddressablesCrypto;
 using AddressablesCrypto.Editor;
+using Common.Utilities;
 using HybridCLR.Commands;
 using Main.Config;
 using Main.Games;
@@ -50,11 +51,11 @@ namespace EditorTools
             Path.Combine(Directory.GetCurrentDirectory(), "Assets", "StreamingAssets", "AOT");
 
         /// <summary>StreamingAssets 根目录（热更 DLL 与内置注册表的所在）</summary>
-        private static string StreamingDir =>
+        internal static string StreamingDir =>
             Path.Combine(Directory.GetCurrentDirectory(), "Assets", "StreamingAssets");
 
         /// <summary>服务器输出目录（Python serve 此目录）</summary>
-        private static string ServerOutputDir =>
+        internal static string ServerOutputDir =>
             Path.Combine(Directory.GetCurrentDirectory(), "HybridCLRData", "ServerOutput");
 
         /// <summary>注册表文件名（服务器根目录与 StreamingAssets 各一份）</summary>
@@ -182,7 +183,12 @@ namespace EditorTools
 
         /// <summary>
         /// 对已发布的 DLL 做原地加密（StreamingAssets 内置兜底 + 服务器输出）。
-        /// 必须在 MD5 计算之后执行：MD5 记的是密文，与服务器上的文件一致。
+        /// 加密后必须跟着 <see cref="RefreshPublishedDllHashes"/>：清单里的 MD5/大小是在加密**前**
+        /// 按编译产物算的，而客户端校验的是下载到的（密文）字节——不回填的话一开加密，
+        /// 下载校验和加载前复验就会全部失败。
+        ///
+        /// 注意只加密两处目录**顶层平铺**的热更 DLL：StreamingAssets/AOT/ 下的 AOT 补充元数据
+        /// 运行时是原样字节直接交给 HybridCLR 的（从不解密），加密它们真机必挂。
         /// </summary>
         private static void EncryptPublishedDlls()
         {
@@ -199,9 +205,99 @@ namespace EditorTools
                 return;
             }
 
-            var count = CryptoFileEncryptor.EncryptDirectory(StreamingDir, "*.dll", key, provider);
-            count += CryptoFileEncryptor.EncryptDirectory(ServerOutputDir, "*.dll", key, provider);
-            Debug.Log($"[HotUpdateBuildEditor] 已加密 {count} 个热更 DLL");
+            var count = EncryptTopLevelDlls(StreamingDir, key, provider);
+            count += EncryptTopLevelDlls(ServerOutputDir, key, provider);
+            Debug.Log($"[HotUpdateBuildEditor] 已加密 {count} 个热更 DLL（AOT 元数据不加密）");
+        }
+
+        /// <summary>加密某个目录顶层（非递归）的全部 *.dll。返回实际加密的个数。</summary>
+        private static int EncryptTopLevelDlls(string dir, byte[] key, ICryptoProvider provider)
+        {
+            if (!Directory.Exists(dir))
+            {
+                return 0;
+            }
+
+            var count = 0;
+            foreach (var file in Directory.GetFiles(dir, "*.dll", SearchOption.TopDirectoryOnly))
+            {
+                if (CryptoFileEncryptor.EncryptFile(file, key, provider))
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        /// <summary>
+        /// 按磁盘上**最终的** DLL 文件回填两份发布清单里的 MD5 与大小。
+        ///
+        /// 两份清单是拷贝 DLL 的同时生成的，记的是加密前的哈希；而两处 DLL 加密时各带随机 salt，
+        /// 密文互不相同，所以必须各自按自己目录里的文件重算。返回改动的条数。
+        /// </summary>
+        internal static int RefreshPublishedDllHashes()
+        {
+            var changed = RefreshDllHashesIn(StreamingDir);
+            changed += RefreshDllHashesIn(ServerOutputDir);
+            return changed;
+        }
+
+        /// <summary>回填某个目录里 games.json 的 DLL 哈希（文件缺失则保持原值）。返回改动的条数。</summary>
+        internal static int RefreshDllHashesIn(string dir)
+        {
+            var jsonPath = Path.Combine(dir, RegistryFileName);
+            if (!File.Exists(jsonPath))
+            {
+                return 0;
+            }
+
+            GameRegistry registry;
+            try
+            {
+                registry = JsonUtility.FromJson<GameRegistry>(File.ReadAllText(jsonPath));
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[HotUpdateBuildEditor] 读取 {jsonPath} 失败，跳过哈希回填: {e.Message}");
+                return 0;
+            }
+
+            if (registry?.games == null)
+            {
+                return 0;
+            }
+
+            var changed = 0;
+            foreach (var game in registry.games)
+            {
+                if (game.dlls == null)
+                {
+                    continue;
+                }
+
+                foreach (var entry in game.dlls)
+                {
+                    var dllPath = Path.Combine(dir, Path.GetFileName(entry.name));
+                    if (!File.Exists(dllPath))
+                    {
+                        continue;
+                    }
+
+                    var bytes = File.ReadAllBytes(dllPath);
+                    var md5 = ComputeMD5(bytes);
+                    if (entry.md5 != md5 || entry.size != bytes.LongLength)
+                    {
+                        changed++;
+                    }
+
+                    entry.md5 = md5;
+                    entry.size = bytes.LongLength;
+                }
+            }
+
+            AtomicFile.WriteAllText(jsonPath, JsonUtility.ToJson(registry, true));
+            return changed;
         }
 
         /// <summary>
@@ -210,6 +306,14 @@ namespace EditorTools
         /// </summary>
         [MenuItem(MenuRoot + "1. Build HotUpdate Package (一键打包)")]
         public static void BuildHotUpdatePackage()
+        {
+            BuildHotUpdatePackageCore(showDialogs: true);
+        }
+
+        /// <summary>
+        /// 一键打包的核心流程（CI 与「一键出包」复用，不弹窗）。
+        /// </summary>
+        public static void BuildHotUpdatePackageCore(bool showDialogs = false)
         {
             try
             {
@@ -246,6 +350,16 @@ namespace EditorTools
                 // 5.5 加密已发布的热更 DLL（插件关闭时为空操作）
                 EncryptPublishedDlls();
 
+                // 5.6 按最终文件回填两份清单里的 MD5/大小（开了加密时密文与加密前不同）
+                var refreshed = RefreshPublishedDllHashes();
+                if (refreshed > 0)
+                {
+                    Debug.Log($"[HotUpdateBuildEditor] 已按最终 DLL 回填 {refreshed} 条 MD5/大小");
+                }
+
+                // 5.7 清单签名（生成了签名密钥才会签）
+                HotUpdateSigning.SignPublishedRegistries();
+
                 // 6. 打包资源（标记 → 构建 → 拷到服务器目录）
                 Debug.Log("[6/6] 打包 Addressables 资源");
                 AddressablesBuildEditor.BuildAddressablesCore();
@@ -254,16 +368,27 @@ namespace EditorTools
 
                 Debug.Log("===== 热更新打包完成 =====");
                 Debug.Log($"服务器输出目录: {ServerOutputDir}");
-                Debug.Log("运行 `python3 tools/serve_hotupdate.py` 启动本地服务器");
-                EditorUtility.DisplayDialog("打包完成",
-                    "热更新打包完成！\n\n" +
-                    "服务器输出目录:\n" + ServerOutputDir + "\n\n" +
-                    "运行 python3 tools/serve_hotupdate.py 启动本地服务器", "OK");
+                Debug.Log("本地服务器：菜单 Game/本地热更服务器（进入 Play 会自动启动），或 python tools/serve_hotupdate.py");
+                if (showDialogs)
+                {
+                    EditorUtility.DisplayDialog("打包完成",
+                        "热更新打包完成！\n\n" +
+                        "服务器输出目录:\n" + ServerOutputDir + "\n\n" +
+                        "本地服务器：菜单 Game/本地热更服务器，或 python tools/serve_hotupdate.py", "OK");
+                }
             }
             catch (Exception e)
             {
                 Debug.LogError($"打包失败: {e}");
-                EditorUtility.DisplayDialog("打包失败", e.Message, "OK");
+                if (showDialogs)
+                {
+                    EditorUtility.DisplayDialog("打包失败", e.Message, "OK");
+                }
+                else
+                {
+                    // 不弹窗的调用方（CI / 一键出包）靠异常感知失败
+                    throw;
+                }
             }
         }
 
@@ -358,7 +483,8 @@ namespace EditorTools
         {
             var definitions = LoadGameDefinitions();
             ValidateDefinitions(definitions);
-            var registry = BuildRegistry(definitions);
+            // 内置清单不带停服标记：它是离线兜底，断网时不能被停服误拦
+            var registry = BuildRegistry(definitions, forServer: false);
 
             if (!Directory.Exists(StreamingDir))
             {
@@ -387,13 +513,14 @@ namespace EditorTools
 
         /// <summary>
         /// 生成服务器输出目录（全部被引用的热更 DLL + games.json 注册表）。
+        /// 单独执行时同样走加密 → 回填哈希 → 签名，和一键打包的产物保持一致。
         /// </summary>
         [MenuItem(MenuRoot + "6. Generate Server Output")]
         public static void GenerateServerOutput()
         {
             var definitions = LoadGameDefinitions();
             ValidateDefinitions(definitions);
-            var registry = BuildRegistry(definitions);
+            var registry = BuildRegistry(definitions, forServer: true);
 
             // 清空服务器输出目录
             if (Directory.Exists(ServerOutputDir))
@@ -412,6 +539,11 @@ namespace EditorTools
 
             var json = JsonUtility.ToJson(registry, true);
             File.WriteAllText(Path.Combine(ServerOutputDir, RegistryFileName), json);
+
+            // 幂等：已加密的文件会跳过，哈希按最终文件回填，最后签名
+            EncryptPublishedDlls();
+            RefreshPublishedDllHashes();
+            HotUpdateSigning.SignPublishedRegistries();
 
             Debug.Log($"games.json 已生成 (version={registry.version}, " +
                       $"games={registry.games.Count}, minAppVersion='{registry.minAppVersion}')");
@@ -436,7 +568,7 @@ namespace EditorTools
 
         /// <summary>项目内"定义"格式：dlls 是名字列表，版本/MD5 由打包时生成。</summary>
         [Serializable]
-        private class GameDefinition
+        internal class GameDefinition
         {
             public string id;
             public string name;
@@ -450,12 +582,12 @@ namespace EditorTools
         }
 
         [Serializable]
-        private class GameDefinitionFile
+        internal class GameDefinitionFile
         {
             public List<GameDefinition> games = new();
         }
 
-        private static GameDefinitionFile LoadGameDefinitions()
+        internal static GameDefinitionFile LoadGameDefinitions()
         {
             var path = Path.Combine(Directory.GetCurrentDirectory(), GamesDefinitionPath);
             if (!File.Exists(path))
@@ -547,9 +679,11 @@ namespace EditorTools
 
         /// <summary>
         /// 由定义构建发布用注册表：整体版本与每游戏版本 = 当前时间戳，
-        /// minAppVersion 取自 HotUpdateConfig，DLL 条目补 MD5 与大小。
+        /// minAppVersion / appUpdateUrl 取自 HotUpdateConfig，DLL 条目补 MD5 与大小
+        /// （开加密时这两项随后会由 <see cref="RefreshPublishedDllHashes"/> 按密文回填）。
         /// </summary>
-        private static GameRegistry BuildRegistry(GameDefinitionFile file)
+        /// <param name="forServer">服务器清单 true / 内置兜底清单 false。停服标记只写进服务器清单。</param>
+        private static GameRegistry BuildRegistry(GameDefinitionFile file, bool forServer)
         {
             // 一次打包内 version 必须固定：
             //
@@ -559,10 +693,14 @@ namespace EditorTools
             // 于是 StreamingAssets 那份 games.json 里的 key 解不开自己的 DLL。
             var version = _lastBuildVersion ??= DateTime.Now.ToString("yyyyMMddHHmmss");
 
+            var config = HotUpdateConfig.Load();
             var registry = new GameRegistry
             {
                 version = version,
-                minAppVersion = HotUpdateConfig.Load().MinAppVersion,
+                minAppVersion = config.MinAppVersion,
+                appUpdateUrl = config.AppUpdateUrl,
+                maintenance = forServer && config.Maintenance,
+                maintenanceMessage = forServer && config.Maintenance ? config.MaintenanceMessage : null,
                 cryptoKey = ResolveRegistryCryptoKey(version),
                 games = new List<GameInfo>()
             };

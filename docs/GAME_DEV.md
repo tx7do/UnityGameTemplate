@@ -37,11 +37,25 @@ Assets/AddressableAssets/Games/<gameId>/
   常用标点/英文，3.6MB；全量 `NotoSansSC-VF.ttf` 17MB 留在同目录备查）。子集覆盖日常中文文案；
   要用生僻字就重新生成字体资产（`Tools/TMP/生成中文字体资产`，会优先用子集，找不到回退全量）。
 - 想换成其它字体：放进 `Fonts/` → 右键 `Create/TextMeshPro/Font Asset`，再拖到 TMP Settings。
-- 代码里建 UI 可参考 `Assets/Scripts/Main/UI/UiBuilder.cs`（`CreateText` 返回 `TextMeshProUGUI`）。
+- 代码里建 UI 统一用 `Common.UI.UiBuilder`（`CreateText`/`CreateButton`/`CreateOverlayCanvas`/
+  `SetBox`/`Stretch`，主包与热更侧共用；模板自带界面全部走它）。编辑器里退出 Play 时，
+  Play 期间弄脏的 TMP 字体资产会被自动还原（`TmpFontAssetGuard`），防止运行时字形进版本库。
 - 运行时通用的全屏加载遮罩用 `HotUpdate.Home.LoadingOverlay`（代码构建、跨场景常驻），
   不用自己再造一个；`GameFlow.LoadLevel` 已自动调用它。
 - 动态字体会在运行时按需生成字形，首帧会有少量开销；固定文案多的界面可在编辑器里把字体
   切成 Static 并预生成字符集，或保留 Dynamic 并在加载时预热。
+
+## 安全区与移动端小件
+
+- **安全区**：贴边的 UI（标题、右上角按钮、底部提示）在刘海/挖孔屏上会被压住。
+  节点摆好后调一次 `UiBuilder.FitSafeArea(rectTransform)`，它会挂 `SafeAreaFitter`
+  并随屏幕变化自动重映射锚点。全屏底图不要加。
+- **返回键**：PC 的 Esc、Android 返回键、手柄 B 统一用 `Common.Utilities.BackKey.PressedThisFrame()`。
+  游戏内系统菜单已经接了；自己再处理返回键时用它，别硬编码 `KeyCode.Escape`。
+- **震动**：`Common.Utilities.Haptics.Vibrate()`——尊重玩家的「震动」开关；
+  直接调 `Handheld.Vibrate()` 会绕过设置。
+- **帧率**：`Common.PlayerSettings.TargetFrameRate`（30/60/120，设置面板可切）。
+  入口里调 `FrameRate.Apply()` 应用（模板的 `GameMain.Run` 已调）。
 
 ## 全局事件约定
 
@@ -115,36 +129,24 @@ LoadingOverlay.Hide();
 `AudioManager.Instance.SetVolumes(bgm, sfx)` 会持久化到 `SaveSystem`（key `audio_settings`），
 下次启动自动恢复；首次没有存档时用默认值（bgm 0.6 / sfx 1.0）。
 
-## 玩家设置（GameSettings）
+## 玩家设置（PlayerSettings / GameSettings）
 
-`Assets/Scripts/HotUpdate/Home/GameSettings.cs` 提供音效/音乐/震动三个开关，持久化到 `SaveSystem`
-（key `player_settings`），跨场景一致，默认全开：
+全局玩家设置只有一份数据：`Assets/Scripts/Common/Settings/PlayerSettings.cs`
+（音乐 / 音效 / 震动开关 + 帧率上限），落在 `persistentDataPath/save/player_settings.json`，
+**不随存档槽切换**。热更侧的 `GameSettings` 只是它的门面（保留旧 API，转发过去）：
 
 ```csharp
-GameSettings.Music = false;   // 改值即落盘，并广播 GameSettings.Changed
-GameSettings.Vibration = false;
+PlayerSettings.Music = false;     // 改值即落盘，并广播 PlayerSettings.Changed
+PlayerSettings.TargetFrameRate = 30;
+PlayerSettings.Changed += () => { /* 刷新界面 */ };
 
-// 设置面板 / 音频系统订阅变化刷新
+// 热更侧旧写法仍然可用（与 PlayerSettings 完全同源）：
+GameSettings.Music = false;
 GameSettings.Changed += e => { /* e.music / e.sfx / e.vibration */ };
 ```
 
-`AudioManager` 已联动：`Music` 关掉时 BGM 静音（`EffectiveBgmVolume` 为 0），`Sfx` 关掉时
-`PlaySfx` 直接跳过。入口 `GameMain.Run()` 里调了一次 `GameSettings.Load()`；
-没有设置面板的项目可以整体删掉这个文件（`AudioManager` 对它的引用随之删掉即可）。
-
-### 启动期设置面板（主包侧）
-
-启动流程（Splash → 注册表 → 下载 → 加载热更 DLL）阶段热更代码还没加载，玩家也可能想先关声音。
-所以主包里有一份不依赖热更程序集的设置面板：
-
-- `Assets/Scripts/Main/UI/SettingsPanel.cs`：音乐 / 音效 / 震动 三个开关，`PatchUI` 右上角
-  「设置」按钮打开（`PatchUI.ShowSettingsButton(Action)`）。
-- `GameBootstrap` 启动早期 `SettingsPanel.Ensure(transform)` 挂到常驻容器，并把按钮回调接上。
-- 开关值立刻生效并写 `save/player_settings.json`（与 `GameSettings` 走同一个 `SaveSystem` 槽 0 的
-  文件/字段）；热更 DLL 加载完成后 `GameBootstrap` 调 `GameSettings.Apply(music, sfx, vibration)`
-  把值同步过去；面板启动时也从同一个文件读回上次的值。
-- 不需要这个面板时：删掉 `SettingsPanel.cs`、`GameBootstrap` 里那两行、`PatchUI` 的
-  `ShowSettingsButton` 即可，框架其它部分不受影响。
+`AudioManager` 已联动：`Music` 关掉时 BGM 静音，`Sfx` 关掉时 `PlaySfx` 直接跳过。
+主包的启动期设置面板和游戏内的系统菜单读写的就是这一份数据，不存在「两边同步」的问题。
 
 ## 多语言（Localization）
 
@@ -193,14 +195,20 @@ Localization.LanguageChanged += lang => { /* 刷新界面文案 */ };
 
 在 `Run()` 里做的事：
 
-- 读存档（`SaveSystem.Load<T>`）
-- 初始化全局系统、预热对象池
+- 应用帧率设置（`FrameRate.Apply()`，读 `Common.PlayerSettings`）
+- 读存档槽（`SaveSystem.Init()`）、读全局设置（`GameSettings.Load()`）
+- 挂切后台自动暂停监听器、游戏内系统菜单
 - 订阅 `SceneManager.sceneLoaded`
-- 播放 BGM（`AudioManager.Instance.PlayBgm`）
 
-在 `Exit()` 里对称地释放：取消订阅、停协程、断连接、回存进度。
+在 `Exit()` 里对称地释放，顺序固定：
 
-两者都要幂等——`Exit()` 可能在没初始化过的情况下被调到。
+1. 退订场景事件、恢复暂停、清空事件总线
+2. 把关卡场景交给 `GameFlow.UnloadCurrent()` 异步卸载
+3. 卸载完成后统一清场：`GameScope.DisposeAll()`（先跑清理回调，再销毁常驻对象，
+   停掉补间，释放 `ResLoader` 的全部句柄）
+
+两者都要幂等——`Exit()` 可能在没初始化过的情况下被调到；清场若被卡住，
+下次 `Run()` 会先补完再进入。
 
 ## 关卡切换
 
@@ -222,22 +230,89 @@ HotUpdate.Home.GameMain.ReturnToHall();
 `GamePause.Pause()` / `Resume()` / `Toggle()`，切后台自动暂停、回前台不自动恢复。
 依赖 `Time.deltaTime` 的逻辑会自动停；用 `unscaledDeltaTime` 的（动画 UI 等）要自己判断 `GamePause.IsPaused`。
 
-切后台自动暂停由 `GamePauseWatcher` 接线：`GameMain.Run()` 里 `Ensure()` 挂一个 `DontDestroyOnLoad` 的监听器，
-收到 `OnApplicationPause(true)` / `OnApplicationFocus(false)` 时调 `GamePause.Pause()`，
-回到前台不自动 `Resume()`（避免玩家回来就被打死）；`GameMain.Exit()` 里 `Destroy()` 并 `Resume()`。
-不需要自动暂停时删掉 `GamePauseWatcher.cs` 和 `GameMain` 里那两行即可。
+`Pause()`/`Resume()` 会广播 `GamePause.Paused` / `Resumed` 事件。
+
+切后台自动暂停由 `GamePauseWatcher` 接线：`GameMain.Run()` 里 `Ensure()` 挂一个常驻监听器，
+收到「切后台 / 失焦」时调 `GamePause.Pause()`。回到前台**不**自动恢复——而是由游戏内系统菜单
+（`SystemMenu`，订阅了 `Paused` 事件）弹出来，等玩家自己点「继续」，避免玩家回来就被打死。
+不需要自动暂停时删掉 `GamePauseWatcher.cs` 和 `GameMain` 里那一行即可。
+
+## 游戏内系统菜单（SystemMenu，可删）
+
+`Assets/Scripts/HotUpdate/Home/SystemMenu.cs`：按 Esc / Android 返回键呼出，
+提供「继续 / 设置 / 返回大厅」，呼出即暂停、收起即恢复：
+
+- 「返回大厅」带二次确认，防误触；确认后走 `GameMain.ReturnToHall()`。
+- 「设置」打开的是 Common 的 `SettingsPanel`（与启动期主包面板同一个实例、同一份数据）。
+- 自动暂停（切后台/失焦）时它自动弹出，玩家永远有「继续」可点。
+- 返回键的处理优先级：设置面板 → 二次确认 → 菜单本身 → 呼出。
+- 不需要就删掉本文件和 `GameMain.Run()` 里那一行。
+
+## 资源加载（ResLoader）
+
+热更代码里加载 Addressables 资源统一走 `HotUpdate.Home.ResLoader`——它记下每个句柄，
+游戏退出时统一释放（以前直接调 Addressables，句柄从不释放，内存会带进下一款游戏）：
+
+```csharp
+var loader = ResLoader.Create();                    // 退出时自动 ReleaseAll
+var clip = loader.Load<AudioClip>(address);         // 同步（首播卡顿就先 Preload）
+var handle = loader.LoadAsync<GameObject>(address); // 异步
+var go = loader.Instantiate("games/main/Prefabs/Enemy");
+loader.ReleaseInstance(go);                         // 或等退出时统一释放
+```
+
+小宗零散加载可以直接用 `ResLoader.Shared`；`AudioManager`、`SceneProbe` 已经在用。
+没有随游戏释放需求的（大厅常驻资源）用 `ResLoader.CreateUntracked()` 并自己 `Dispose()`。
+
+## 退出清场（GameScope）
+
+热更代码创建的常驻对象（`DontDestroyOnLoad` 的 UI、服务、单例）都要登记进 `GameScope`，
+游戏退出（`GameMain.Exit`）时统一销毁——不登记的话，上一款游戏的 HUD、BGM、事件订阅
+会被带进大厅和下一款游戏；单游戏形态下重新进入还会复用旧界面（订阅已被清掉，界面在却收不到事件）：
+
+```csharp
+var go = new GameObject("[MyService]");
+DontDestroyOnLoad(go);
+GameScope.Track(go);                        // 退出时自动销毁
+
+GameScope.OnDispose(() => connection.Dispose());   // 非对象资源：退出时先跑这个
+```
+
+框架自带单例（AudioManager、LoadingOverlay、SystemMenu、GamePauseWatcher、ResLoader.Shared）
+都已登记，玩法代码只要管好自己的。清理顺序：先跑 `OnDispose` 回调（后登记的先跑），
+再销毁登记的对象，最后才卸载关卡场景（顺序在 `GameMain.Exit` 里排好了）。
+
+`Exit()` 也会卸载 `GameFlow` 加载的关卡场景——容器只卸入口场景，Additive 的关卡归 `GameFlow.UnloadCurrent()` 管。
 
 ## 存档
 
 ```csharp
 [Serializable] public class SaveData { public int level; public int coins; }
 
-SaveSystem.Save("slot0", new SaveData { level = 3 });
+SaveSystem.Save("slot0", new SaveData { level = 3 });   // 返回 bool，false = 写失败
 var data = SaveSystem.Load<SaveData>("slot0");
 ```
 
-写在 `persistentDataPath/save/`，先写临时文件再替换，中途杀进程不会损坏。
+写在 `persistentDataPath/save/`，**原子替换**（先写 .tmp 再一步换掉旧文件，中途杀进程
+不会损坏）+ **自动备份**（每次覆盖把旧文件留成 .bak，主文件损坏时自动从备份恢复）。
 别把存档写进 `StreamingAssets`（只读）。
+
+### 带版本号的存档（结构变了要迁移时）
+
+```csharp
+SaveSystem.SaveVersioned("progress", data, version: 3);
+var data = SaveSystem.LoadVersioned<Progress>("progress", 3, Migrate);
+// Migrate(fromVersion, json) 逐级把旧 JSON 升上来，返回 null = 迁移失败
+string Migrate(int fromVersion, string json) { ... }
+```
+
+没加版本号之前写的老存档（整个文件就是数据）也能直接读。
+
+### 可选加密
+
+启动时调一次 `SaveSystem.SetEncryptionKey("口令")`，之后写入的存档都是 AES-256 密文；
+没加密过的老文件照样读得出来，下次写入自动转密文。密钥在客户端里，
+只防「随手改存档」，不防有心人。传 `null` 关闭加密。
 
 ### 多档存档（槽位）
 
@@ -311,19 +386,19 @@ SaveSystem.SlotDir(1);              // 槽目录（槽 0 是 save/ 根，其它�
 
 | 程序集 | 覆盖 |
 |--------|------|
-| `EditorTests` | 清单契约（`GameRegistryTests`）、版本门禁（`VersionUtilsTests`）、MD5/加密（`CryptoUtilsTests`）、事件总线（`EventBusTests`）、缓动曲线（`TweenTests`）、热更配置（`HotUpdateConfigTests`）、更新管理（`GameUpdateManagerTests`）、混淆映射（`ObfuzMappingReaderTests`）、加载器（`HotUpdateLoaderTests`）、平台判定（`PlatformUtilsTests`）、服务端密钥注入（`CryptoKeyFetcherTests`）、返回大厅契约（`GameBootstrapTests`）、屏幕日志（`ConsoleToScreenTests`）、多语言（`LocalizationTests`） |
-| `PlayModeTests` | 端到端冒烟（`HotUpdateFlowSmokeTests`）、对象池（`ObjectPoolTests`）、最小示例（`SampleGameTests`）、存档与多档槽位（`SaveSystemTests`）、暂停与切后台自动暂停（`GamePauseTests`）、补间运行时（`TweenRuntimeTests`）、加载遮罩（`LoadingOverlayTests`）、切关流程（`GameFlowTests`）、过渡遮罩（`ScreenFaderTests`）、热更界面（`PatchUITests`）、游戏大厅与多语言刷新（`GameHallUITests`）、音频管理（`AudioManagerTests`）、服务端密钥拉取（`CryptoKeyFetcherTests`）、玩家设置（`GameSettingsTests`）、启动期设置面板（`SettingsPanelTests`） |
+| `EditorTests` | 清单契约（`GameRegistryTests` + 新字段往返）、版本门禁（`VersionUtilsTests`）、MD5/加密（`CryptoUtilsTests`）、事件总线（`EventBusTests`）、缓动曲线（`TweenTests`）、热更配置（`HotUpdateConfigTests` + 环境列表）、更新管理（`GameUpdateManagerTests` + 事务切换/上一版回退 `GameUpdateManagerSwapTests`）、混淆映射（`ObfuzMappingReaderTests`）、加载器（`HotUpdateLoaderTests`）、平台判定（`PlatformUtilsTests`）、服务端密钥注入（`CryptoKeyFetcherTests`）、返回大厅契约（`GameBootstrapTests`）、屏幕日志（`ConsoleToScreenTests`）、多语言（`LocalizationTests`）、清单签名（`RegistrySignatureTests`）、原子写文件（`AtomicFileTests`）、字节格式化（`FormatUtilTests`）、全局玩家设置（`PlayerSettingsTests`）、打包流水线（`HotUpdateBuildPipelineTests`：哈希回填/清单签名）、内置热更服务器（`HotUpdateLocalServerTests`：文件服务/密钥兜底/404/穿越防护）、小工具契约（`MiscUtilityTests`：震动/帧率/缓存统计） |
+| `PlayModeTests` | 端到端冒烟（`HotUpdateFlowSmokeTests`）、对象池（`ObjectPoolTests`）、最小示例（`SampleGameTests`）、存档与多档槽位（`SaveSystemTests`）与存档加固（`SaveSystemHardeningTests`：备份恢复/版本迁移/加密）、暂停与切后台（`GamePauseTests`）、游戏内系统菜单（`SystemMenuTests`）、退出清场（`GameScopeTests`）、资源加载器（`ResLoaderTests`）、关卡卸载（`GameFlowUnloadTests`）、安全区（`SafeAreaFitterTests`）、补间运行时（`TweenRuntimeTests`）、加载遮罩（`LoadingOverlayTests`）、切关流程（`GameFlowTests`）、过渡遮罩（`ScreenFaderTests`）、热更界面（`PatchUITests` + 下载统计/去更新按钮）、游戏大厅与多语言刷新（`GameHallUITests`）、音频管理（`AudioManagerTests`）、服务端密钥拉取（`CryptoKeyFetcherTests`）、玩家设置（`GameSettingsTests` + 门面转发）、启动期设置面板（`SettingsPanelTests` + 帧率/缓存行） |
 
 改了 `games.json` 结构、版本比较、事件总线或缓动逻辑后，跑一遍 `Window → General → Test Runner`。
 
 命令行跑法（不用开编辑器）：
 
 ```bash
-# 全量 EditMode（当前 119 项）
+# 全量 EditMode（当前 183 项）
 unity test . --mode EditMode -o Logs/test.xml
 # 只跑某个夹具
 unity test . --mode EditMode --filter "EventBusTests" -o Logs/test.xml
-# PlayMode（需要先打包并起 tools/serve_hotupdate.py，冒烟用例才跑得过；当前 113 项）
+# PlayMode（需要先打包并起本地热更服务器，冒烟用例才跑得过；当前 192 项）
 unity test . --mode PlayMode -o Logs/test.xml
 ```
 

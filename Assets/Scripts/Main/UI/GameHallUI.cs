@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Common.Localization;
+using Common.UI;
 using Main.Games;
 using UnityEngine;
 using UnityEngine.UI;
@@ -86,6 +87,10 @@ namespace Main.UI
             _registryVersionText = UiBuilder.CreateText(root.transform, "Version", 15, SubTextColor, TextAnchor.MiddleCenter);
             UiBuilder.SetBox(_registryVersionText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(900f, 24f));
 
+            // 贴顶/贴底的两行跟随安全区（刘海/手势条）
+            UiBuilder.FitSafeArea(_titleText.rectTransform);
+            UiBuilder.FitSafeArea(_registryVersionText.rectTransform);
+
             // 按钮从上往下排；游戏数量极多时应换 ScrollView（模板保持最简实现）
             const float rowHeight = 64f;
             const float rowGap = 14f;
@@ -100,7 +105,7 @@ namespace Main.UI
                 top -= rowHeight + rowGap;
 
                 _gameInfos.Add(current);
-                _gameLabels.Add(FindLabel(button.transform));
+                _gameLabels.Add(UiBuilder.FindLabel(button));
             }
 
             RefreshLabels();
@@ -135,19 +140,6 @@ namespace Main.UI
                 var state = GameUpdateManager.StateLabel(_gameInfos[i], _builtinRegistry);
                 label.text = $"{_gameInfos[i].name}    {state}";
             }
-        }
-
-        private static TextMeshProUGUI FindLabel(Transform button)
-        {
-            foreach (var t in button.GetComponentsInChildren<TextMeshProUGUI>(true))
-            {
-                if (t.name == "Label")
-                {
-                    return t;
-                }
-            }
-
-            return null;
         }
     }
 }

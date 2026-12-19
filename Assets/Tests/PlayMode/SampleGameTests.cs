@@ -179,7 +179,7 @@ namespace PlayModeTests
             // 所以这里不假设当前界面是中文，只验证「切到 en 后文案跟着变、切回 zh-CN 后变回来」。
             Localization.Language = "en";
 
-            Assert.AreEqual("Esc to hall · progress auto-saved", hint.text, "底部提示应随语言刷新");
+            Assert.AreEqual("Esc for menu · progress auto-saved", hint.text, "底部提示应随语言刷新");
             var add = view.GetComponentsInChildren<UnityEngine.UI.Button>(true)
                 .FirstOrDefault(b => b.name == "AddButton");
             Assert.NotNull(add);
@@ -188,7 +188,7 @@ namespace PlayModeTests
 
             Localization.Language = "zh-CN";
 
-            Assert.AreEqual("Esc 返回大厅 · 进度自动存档", hint.text, "切回中文应恢复原文案");
+            Assert.AreEqual("Esc 打开菜单 · 进度自动存档", hint.text, "切回中文应恢复原文案");
             Assert.AreEqual("加一分", add.GetComponentInChildren<TMPro.TextMeshProUGUI>().text,
                 "按钮文案也应切回中文");
         }

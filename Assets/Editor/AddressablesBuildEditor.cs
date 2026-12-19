@@ -3,6 +3,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.AddressableAssets;
 using UnityEditor.AddressableAssets.Settings;
+using UnityEditor.AddressableAssets.Settings.GroupSchemas;
 using UnityEngine;
 
 namespace EditorTools
@@ -29,7 +30,7 @@ namespace EditorTools
 
         // ── 资源路径常量 ──────────────────────────────────────────
 
-        /// <summary>默认 Group 名称（生产项目建议每个子游戏独立 Group，模板保持单 Group 演示机制）</summary>
+        /// <summary>非游戏杂项资源（AddressableAssets 其它目录）的兜底 Group。</summary>
         private const string DefaultGroupName = "Default Local Group";
 
         // ── 服务器输出目录 ────────────────────────────────────────
@@ -86,6 +87,11 @@ namespace EditorTools
             Debug.Log("[1/3] 标记 Addressable 资源");
             MarkAssetsAsAddressable(settings);
 
+            // 构建前清空平台输出目录：Addressables 不会自动删旧 bundle，
+            // 不清的话上一次构建（可能是旧分组、旧内容）的文件会混进产物一起拷给服务器
+            Debug.Log("[1.5/3] 清空上次构建输出");
+            CleanPlatformOutput();
+
             Debug.Log("[2/3] 构建 Addressables");
             BuildAddressablesInternal(settings);
 
@@ -93,6 +99,18 @@ namespace EditorTools
             CopyBuildOutputToServer();
 
             AssetDatabase.Refresh();
+        }
+
+        /// <summary>清空 ServerData/[BuildTarget]（构建输出，可随时重建）。</summary>
+        private static void CleanPlatformOutput()
+        {
+            var buildTargetDirName = EditorUserBuildSettings.activeBuildTarget.ToString();
+            var outputDir = Path.Combine(Directory.GetCurrentDirectory(), "ServerData", buildTargetDirName);
+            if (Directory.Exists(outputDir))
+            {
+                Directory.Delete(outputDir, true);
+                Debug.Log($"已清空构建输出: {outputDir}");
+            }
         }
 
         /// <summary>
@@ -156,7 +174,10 @@ namespace EditorTools
 
         /// <summary>
         /// 按目录约定批量标记正式游戏资源：
-        /// Assets/AddressableAssets/Games/&lt;gameId&gt;/** → 地址 "games/&lt;gameId&gt;/&lt;相对路径&gt;"，label "games/&lt;gameId&gt;"。
+        /// Assets/AddressableAssets/Games/&lt;gameId&gt;/** → 地址 "games/&lt;gameId&gt;/&lt;relative path&gt;"，label "games/&lt;gameId&gt;"。
+        ///
+        /// **每个游戏一个独立 Group**（Games_&lt;gameId&gt;）：bundle 按组切分，
+        /// 矩阵形态下按某游戏 label 预下载不会把别的游戏的资源一起拉下来。
         /// </summary>
         private static void MarkGameAssetsByFolder(AddressableAssetSettings settings)
         {
@@ -165,13 +186,11 @@ namespace EditorTools
                 return;
             }
 
-            var group = settings.FindGroup(DefaultGroupName) ??
-                        settings.CreateGroup(DefaultGroupName, false, false, true, null);
-
             foreach (var gameDir in AssetDatabase.GetSubFolders(GameAssetsRoot))
             {
                 var gameId = Path.GetFileName(gameDir.TrimEnd('/', '\\'));
                 var label = $"games/{gameId}";
+                var group = GetOrCreateGameGroup(settings, gameId);
 
                 foreach (var guid in AssetDatabase.FindAssets(string.Empty, new[] { gameDir }))
                 {
@@ -192,6 +211,41 @@ namespace EditorTools
                     MarkAsset(settings, group, path, address, label);
                 }
             }
+        }
+
+        /// <summary>
+        /// 取（或创建）某个游戏的 Group。远程打包配置（BuildPath/LoadPath → Remote 变量、关 CRC）
+        /// 与 Setup 脚本给 Default Group 配的一致——加密 Provider 挂在 Settings 级，新组自动继承。
+        /// </summary>
+        private static AddressableAssetGroup GetOrCreateGameGroup(AddressableAssetSettings settings, string gameId)
+        {
+            var groupName = $"Games_{gameId}";
+            var group = settings.FindGroup(groupName);
+            if (group == null)
+            {
+                group = settings.CreateGroup(groupName, false, false, true, null,
+                    typeof(BundledAssetGroupSchema),
+                    typeof(ContentUpdateGroupSchema));
+                Debug.Log($"创建 Group: {groupName}");
+            }
+
+            var bundleSchema = group.GetSchema<BundledAssetGroupSchema>();
+            if (bundleSchema == null)
+            {
+                bundleSchema = group.AddSchema<BundledAssetGroupSchema>();
+            }
+
+            bundleSchema.IncludeInBuild = true;
+            bundleSchema.BuildPath.SetVariableByName(settings, "Remote.BuildPath");
+            bundleSchema.LoadPath.SetVariableByName(settings, "Remote.LoadPath");
+            bundleSchema.BundleMode = BundledAssetGroupSchema.BundlePackingMode.PackSeparately;
+            bundleSchema.Compression = BundledAssetGroupSchema.BundleCompressionMode.LZ4;
+            // 加密改变了文件内容，catalog 里的 CRC 必然失配（与 EncryptedAssetBundleProvider 的约定一致）
+            bundleSchema.UseAssetBundleCrc = false;
+            bundleSchema.UseAssetBundleCrcForCachedBundles = false;
+            EditorUtility.SetDirty(bundleSchema);
+            EditorUtility.SetDirty(group);
+            return group;
         }
 
         /// <summary>

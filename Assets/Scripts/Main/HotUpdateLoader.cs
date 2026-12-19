@@ -16,7 +16,7 @@ namespace Main
     /// - 每个游戏的 dlls 列表声明它依赖的全部程序集（含公共程序集，按依赖序）
     /// - 跨游戏去重：同名程序集只 Assembly.Load 一次（先进入的游戏先加载；
     ///   共享程序集的更新在本次会话内不生效，下次启动生效）
-    /// - 来源优先级：已下载（Data/games/{id}/dlls/）→ StreamingAssets 内置 → 失败
+    /// - 来源优先级：已下载（Data/games/{id}/dlls/，损坏时回落 dlls.prev/）→ StreamingAssets 内置 → 失败
     /// - Editor 下热更程序集由 Unity 自动加载，EnsureLoaded 直接通过
     ///
     /// 入口调用按 GameInfo 的 entryAssembly/entryClass/entryMethod 反射执行。
@@ -71,7 +71,7 @@ namespace Main
                     continue;
                 }
 
-                var bytes = TryReadGameDll(game, entry.name, log);
+                var bytes = TryReadGameDll(game, entry, log);
                 if (bytes == null)
                 {
                     log($"[HotUpdateLoader] 热更 DLL 不可读: {entry.name}（{game.id}）");
@@ -454,16 +454,20 @@ namespace Main
 
         /// <summary>
         /// 读取某游戏的一个热更 DLL：优先已下载目录，其次 StreamingAssets 内置。
+        ///
+        /// 已下载目录只认「内容与清单 MD5 一致」的文件：当前版本目录里那份坏了，
+        /// 会自动改用上一版目录（dlls.prev）里完好的旧文件——这是热更事务留下的回退余地。
         /// </summary>
-        private static byte[] TryReadGameDll(GameInfo game, string dllName, Action<string> log)
+        private static byte[] TryReadGameDll(GameInfo game, DllEntry entry, Action<string> log)
         {
-            var localPath = GameUpdateManager.LocalGameDllPath(game.id, dllName);
-            if (File.Exists(localPath))
+            var localPath = GameUpdateManager.ResolveVerifiedDllPath(game, entry);
+            if (localPath != null)
             {
                 log($"[HotUpdateLoader] 读取已下载的 DLL: {localPath}");
                 return ReadAndDecrypt(File.ReadAllBytes(localPath));
             }
 
+            var dllName = entry.name;
             var bytes = ReadAndDecrypt(ReadStreamingBytes(GetStreamingDllPath(dllName), log));
             if (bytes != null)
             {

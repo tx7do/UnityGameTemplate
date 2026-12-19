@@ -158,5 +158,50 @@ namespace PlayModeTests
             GameSettings.Sfx = false;
             Assert.DoesNotThrow(() => AudioManager.Instance.PlaySfx("games/main/Levels/Level1"));
         }
+
+        // ── 门面转发：数据源是 Common.PlayerSettings ─────────────
+
+        [Test]
+        public void Facade_ForwardsPlayerSettingsChanges()
+        {
+            PlayerSettings_ResetForTests();
+            var received = default(SettingsChanged);
+            var fired = 0;
+            System.Action<SettingsChanged> handler = e => { received = e; fired++; };
+            GameSettings.Changed += handler;
+            try
+            {
+                // 绕过门面、直接改数据源：门面的事件也要触发
+                Common.Settings.PlayerSettings.Music = false;
+
+                Assert.AreEqual(1, fired, "数据源变更应转发给门面订阅者");
+                Assert.IsFalse(received.music);
+                Assert.IsTrue(received.sfx, "未改的开关保持原值");
+            }
+            finally
+            {
+                GameSettings.Changed -= handler;
+            }
+        }
+
+        [Test]
+        public void Facade_ReadsSameDataSource()
+        {
+            PlayerSettings_ResetForTests();
+
+            // 门面与数据源是同一份数据：改一边，两边读到的都变
+            GameSettings.Sfx = false;
+            Assert.IsFalse(Common.Settings.PlayerSettings.Sfx);
+
+            Common.Settings.PlayerSettings.Music = false;
+            Assert.IsFalse(GameSettings.Music);
+        }
+
+        private static void PlayerSettings_ResetForTests()
+        {
+            SaveSystem.Delete("player_settings");
+            Common.Settings.PlayerSettings.ResetForTests();
+            GameSettings.ResetForTests();
+        }
     }
 }

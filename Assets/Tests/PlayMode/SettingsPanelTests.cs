@@ -1,5 +1,6 @@
 using System.Collections;
 using Common.Localization;
+using Common.UI;
 using Main.UI;
 using NUnit.Framework;
 using TMPro;
@@ -180,6 +181,70 @@ namespace PlayModeTests
             ClickButton(_panel, "CloseButton");
 
             Assert.IsFalse(_panel.gameObject.activeSelf);
+        }
+
+        // ── 新增行：帧率上限 / 缓存清理 ──────────────────────────
+
+        [UnityTest]
+        public IEnumerator FrameRateButton_CyclesThroughSupportedRates()
+        {
+            Common.Settings.PlayerSettings.ResetForTests();
+            Common.Settings.PlayerSettings.Load();
+            Common.Settings.PlayerSettings.TargetFrameRate = 60;
+            _panel.Show();
+            yield return null;
+
+            ClickButton(_panel, "FrameRateButton");
+            Assert.AreEqual(120, Common.Settings.PlayerSettings.TargetFrameRate, "60 → 120");
+
+            ClickButton(_panel, "FrameRateButton");
+            Assert.AreEqual(30, Common.Settings.PlayerSettings.TargetFrameRate, "120 → 30");
+
+            ClickButton(_panel, "FrameRateButton");
+            Assert.AreEqual(60, Common.Settings.PlayerSettings.TargetFrameRate, "30 → 60（循环）");
+
+            Common.Settings.PlayerSettings.TargetFrameRate = Common.Settings.PlayerSettings.DefaultFrameRate;
+        }
+
+        [Test]
+        public void FrameRateLabel_ReflectsCurrentRate()
+        {
+            Common.Settings.PlayerSettings.ResetForTests();
+            Common.Settings.PlayerSettings.Load();
+            Common.Settings.PlayerSettings.TargetFrameRate = 120;
+            _panel.Show();
+
+            Assert.AreEqual("120", FindLabelOfButton(_panel, "FrameRateButton"));
+            Assert.AreEqual("帧率上限", FindLabel(_panel, "FrameRateButton", "FrameRateRow"));
+
+            Common.Settings.PlayerSettings.TargetFrameRate = Common.Settings.PlayerSettings.DefaultFrameRate;
+        }
+
+        [UnityTest]
+        public IEnumerator CacheRow_HiddenByDefault_ShowsWithOption_ArmDoesNotClear()
+        {
+            var cacheRow = _panel.transform.Find("SettingsCanvas/Panel/CacheRow");
+            Assert.NotNull(cacheRow, "应构建缓存行");
+
+            // 面板是常驻单例，容器可能已经开过缓存行：先显式关掉，验证开关行为本身
+            _panel.SetCacheOptions(showCache: false);
+            _panel.Show();
+            yield return null;
+            Assert.IsFalse(cacheRow.gameObject.activeSelf, "SetCacheOptions(false) 后应隐藏");
+
+            _panel.SetCacheOptions(showCache: true);
+            Assert.IsTrue(cacheRow.gameObject.activeSelf);
+
+            // 第一次点只是「上膛」：按钮文案变成确认，缓存不能被清掉
+            var dataDir = System.IO.Path.Combine(Application.persistentDataPath, "Data");
+            var existed = System.IO.Directory.Exists(dataDir);
+            ClickButton(_panel, "CacheButton");
+            Assert.AreEqual("确认清理？", FindLabelOfButton(_panel, "CacheButton"));
+            Assert.AreEqual(existed, System.IO.Directory.Exists(dataDir), "上膛不应清缓存");
+
+            _panel.SetCacheOptions(showCache: false);
+            Assert.IsFalse(cacheRow.gameObject.activeSelf);
+            yield return null;
         }
 
         // ── 辅助 ──────────────────────────────────────────────────

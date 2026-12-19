@@ -1,3 +1,4 @@
+using Common.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -9,7 +10,8 @@ namespace HotUpdate.Home
     ///
     /// GameFlow 在加载关卡前自动 <see cref="Show"/>，加载完成后自动 <see cref="Hide"/>。
     /// 也可以手动调用 <see cref="Show"/>/<see cref="Hide"/> 包裹自己的异步加载。
-    /// 对象跨场景常驻（DontDestroyOnLoad），层级在 Canvas 最上层。
+    /// 对象跨场景常驻（DontDestroyOnLoad），层级在 Canvas 最上层；游戏退出时由
+    /// <see cref="GameScope"/> 自动销毁，下次 Show 再建。
     /// </summary>
     public class LoadingOverlay : MonoBehaviour
     {
@@ -59,6 +61,7 @@ namespace HotUpdate.Home
             if (_instance == this)
             {
                 _instance = null;
+                GameScope.Untrack(gameObject);
             }
         }
 
@@ -71,6 +74,7 @@ namespace HotUpdate.Home
 
             var go = new GameObject("[LoadingOverlay]", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(CanvasGroup));
             DontDestroyOnLoad(go);
+            GameScope.Track(go);
 
             var canvas = go.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -91,59 +95,29 @@ namespace HotUpdate.Home
             _group = root.GetComponent<CanvasGroup>();
 
             // 纯黑底
-            var bg = new GameObject("Bg", typeof(Image));
-            bg.transform.SetParent(root.transform, false);
-            var bgImage = bg.GetComponent<Image>();
-            bgImage.color = new Color(0f, 0f, 0f, 0.92f);
-            bgImage.raycastTarget = true;
-            Stretch(bg.GetComponent<RectTransform>());
+            var bg = UiBuilder.CreateImage(root.transform, "Bg", new Color(0f, 0f, 0f, 0.92f));
+            bg.raycastTarget = true;
+            UiBuilder.Stretch(bg.rectTransform);
 
-            _label = new GameObject("Label", typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
-            _label.transform.SetParent(root.transform, false);
+            _label = UiBuilder.CreateText(root.transform, "Label", 28, Color.white, TextAnchor.MiddleCenter);
             _label.text = "加载中…";
-            _label.fontSize = 28;
-            _label.color = Color.white;
-            _label.alignment = TextAlignmentOptions.Center;
-            _label.raycastTarget = false;
-            var lrt = _label.rectTransform;
-            lrt.anchorMin = lrt.anchorMax = new Vector2(0.5f, 0.5f);
-            lrt.pivot = new Vector2(0.5f, 0.5f);
-            lrt.anchoredPosition = new Vector2(0f, 24f);
-            lrt.sizeDelta = new Vector2(900f, 80f);
+            UiBuilder.SetBox(_label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 24f), new Vector2(900f, 80f));
 
             // 进度条
-            var barBack = new GameObject("BarBack", typeof(Image));
-            barBack.transform.SetParent(root.transform, false);
-            var backImage = barBack.GetComponent<Image>();
-            backImage.color = new Color(1f, 1f, 1f, 0.18f);
-            backImage.raycastTarget = false;
-            var brt = barBack.GetComponent<RectTransform>();
-            brt.anchorMin = brt.anchorMax = new Vector2(0.5f, 0.5f);
-            brt.pivot = new Vector2(0.5f, 0.5f);
-            brt.anchoredPosition = new Vector2(0f, -24f);
-            brt.sizeDelta = new Vector2(640f, 14f);
+            var barBack = UiBuilder.CreateImage(root.transform, "BarBack", new Color(1f, 1f, 1f, 0.18f));
+            UiBuilder.SetBox(barBack.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -24f), new Vector2(640f, 14f));
 
-            var fill = new GameObject("BarFill", typeof(Image));
-            fill.transform.SetParent(barBack.transform, false);
-            _progressFill = fill.GetComponent<Image>();
-            _progressFill.color = new Color(0.30f, 0.78f, 0.42f);
+            _progressFill = UiBuilder.CreateImage(barBack.transform, "BarFill", new Color(0.30f, 0.78f, 0.42f));
             _progressFill.type = Image.Type.Filled;
             _progressFill.fillMethod = Image.FillMethod.Horizontal;
             _progressFill.fillAmount = 0f;
-            _progressFill.raycastTarget = false;
-            Stretch(fill.GetComponent<RectTransform>());
+            UiBuilder.Stretch(_progressFill.rectTransform);
 
             _group.alpha = 0f;
             _group.blocksRaycasts = false;
             root.SetActive(false);
-        }
-
-        private static void Stretch(RectTransform rt)
-        {
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = Vector2.zero;
-            rt.offsetMax = Vector2.zero;
         }
     }
 }

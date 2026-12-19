@@ -234,6 +234,66 @@ namespace PlayModeTests
             Assert.IsTrue(_ui.gameObject.activeSelf);
         }
 
+        // ── 下载统计与「去更新」 ──────────────────────────────────
+
+        [Test]
+        public void SetTransfer_FormatsBytesAndSpeed()
+        {
+            _ui.SetTransfer(1024 * 1024, 3 * 1024 * 1024, 512 * 1024);
+
+            var text = FindText("Transfer").text;
+            StringAssert.Contains("1.0 MB", text, "应显示已下载大小");
+            StringAssert.Contains("/ 3.0 MB", text, "应显示总大小");
+            StringAssert.Contains("KB/s", text, "应显示速度");
+        }
+
+        [Test]
+        public void SetTransfer_UnknownTotal_ShowsOnlyDownloaded_NoSpeed()
+        {
+            _ui.SetTransfer(2048, 0, -1f);
+
+            var text = FindText("Transfer").text;
+            Assert.AreEqual("2 KB", text, "总大小未知只显示已下载；速度未知不显示");
+        }
+
+        [Test]
+        public void SetStep_ClearsTransferText()
+        {
+            _ui.SetTransfer(2048, 4096, 100f);
+            _ui.SetStep("换步骤");
+
+            Assert.IsEmpty(FindText("Transfer").text, "换步骤后不应残留上一次的大小/速度");
+        }
+
+        [Test]
+        public void ShowUpdateButton_TogglesVisibility_AndInvokesCallback()
+        {
+            var button = FindButton("UpdateButton");
+            Assert.IsFalse(button.gameObject.activeSelf, "默认隐藏");
+
+            var clicked = 0;
+            _ui.ShowUpdateButton(() => clicked++);
+            Assert.IsTrue(button.gameObject.activeSelf);
+
+            button.onClick.Invoke();
+            Assert.AreEqual(1, clicked);
+
+            _ui.HideUpdateButton();
+            Assert.IsFalse(button.gameObject.activeSelf);
+        }
+
+        [Test]
+        public void ShowRetry_HidesUpdateButton()
+        {
+            _ui.ShowUpdateButton(() => { });
+            Assert.IsTrue(FindButton("UpdateButton").gameObject.activeSelf);
+
+            _ui.ShowRetry("失败", () => { });
+
+            Assert.IsFalse(FindButton("UpdateButton").gameObject.activeSelf,
+                "进入重试状态时「去更新」应收起（两者占据同一位置）");
+        }
+
         // ── 辅助 ──────────────────────────────────────────────────
 
         private TextMeshProUGUI FindText(string name)

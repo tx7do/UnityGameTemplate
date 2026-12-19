@@ -8,6 +8,8 @@
         "UnityEditor.TestRunner",
         "Unity.TextMeshPro",
         "UnityEngine.UI",
+        "Unity.Addressables",
+        "Unity.ResourceManager",
         "Main",
         "AddressablesCrypto.Runtime"
     ],

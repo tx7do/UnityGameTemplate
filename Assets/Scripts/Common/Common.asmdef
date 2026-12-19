@@ -2,7 +2,8 @@
     "name": "Common",
     "rootNamespace": "Common",
     "references": [
-        "Unity.TextMeshPro"
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

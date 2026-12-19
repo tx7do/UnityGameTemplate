@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Games_main
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: Games_main
+  m_GUID: b3ea9c1eb153c32498c9ae296faf083c
+  m_SerializeEntries:
+  - m_GUID: 0f053d6c08c74e8c9a1e782e11349130
+    m_Address: games/main/Scenes/Probe
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - games/main
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 419cf45c352c408082da62bfde7cd60f
+    m_Address: games/main/Scenes/Main
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - games/main
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9dd9c1f94ad740b4dbaba578c9ceca79
+    m_Address: games/main/Levels/Level1
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - games/main
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c9fe69fe566ec814a99ae131d88d9930
+    m_Address: games/main/Levels/Level2
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - games/main
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: f4cd695c5f1727a4994b58dee21c5848, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 573f9d9e5f0a6cf449e97db3aef56a92, type: 2}
+    - {fileID: 11400000, guid: 866e507f7aafc2841a1596dc85cdd02c, type: 2}

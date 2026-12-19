@@ -26,16 +26,27 @@ UNITY_BIN="${UNITY:-}"
 if [[ -z "$UNITY_BIN" ]]; then
   # 优先用 unity 包装脚本（`unity test` / `unity run` 会等子进程结束并透传退出码）；
   # 直接调 Unity.exe 在批处理 -quit 下可能提前返回、结果文件来不及落盘。
+  # 兜底从 ProjectVersion.txt 读版本号，去 Unity Hub 的常见安装位置找编辑器本体。
   for candidate in \
-    "$(command -v unity 2>/dev/null || true)" \
-    "/c/Users/yangl/AppData/Local/Unity/bin/unity.exe" \
-    "/d/Programs/Unity/6000.3.19f1/Editor/Unity.exe"; do
+    "$(command -v unity 2>/dev/null || true)"; do
     if [[ -n "$candidate" && -x "$candidate" ]]; then UNITY_BIN="$candidate"; break; fi
   done
 fi
 
 if [[ -z "$UNITY_BIN" ]]; then
-  echo "找不到 Unity：请设置 UNITY=<Unity.exe 路径> 或把 unity 加入 PATH" >&2
+  UNITY_VERSION="$(sed -n 's/^m_EditorVersion: *//p' ProjectSettings/ProjectVersion.txt 2>/dev/null)"
+  for hub_dir in \
+    "/c/Program Files/Unity/Hub/Editor" \
+    "/d/Programs/Unity" \
+    "$HOME/Unity/Hub/Editor"; do
+    candidate="$hub_dir/$UNITY_VERSION/Editor/Unity.exe"
+    if [[ -n "$UNITY_VERSION" && -x "$candidate" ]]; then UNITY_BIN="$candidate"; break; fi
+  done
+fi
+
+if [[ -z "$UNITY_BIN" ]]; then
+  echo "找不到 Unity：设置 UNITY=<Unity.exe 路径>、把 unity 加入 PATH，" \
+       "或把编辑器装在 Unity Hub 的默认位置（当前要求版本见 ProjectSettings/ProjectVersion.txt）" >&2
   exit 1
 fi
 
@@ -103,11 +114,21 @@ build_hotupdate() {
   # 这里优先用编辑器本体；拿不到就直接调 Unity.exe 的 -executeMethod。
   local editor="${UNITY_EDITOR:-}"
   if [[ -z "$editor" ]]; then
-    for candidate in \
-      "/d/Programs/Unity/6000.3.19f1/Editor/Unity.exe" \
-      "$(command -v Unity.exe 2>/dev/null || true)"; do
-      if [[ -n "$candidate" && -x "$candidate" ]]; then editor="$candidate"; break; fi
-    done
+    editor="$UNITY_BIN"
+    case "$editor" in
+      *Unity.exe) ;;                 # 已经是编辑器本体
+      *)
+        # UNITY_BIN 是包装脚本：按版本号再找一次编辑器本体
+        local version hub
+        version="$(sed -n 's/^m_EditorVersion: *//p' ProjectSettings/ProjectVersion.txt 2>/dev/null)"
+        for hub in \
+          "/c/Program Files/Unity/Hub/Editor/$version/Editor/Unity.exe" \
+          "/d/Programs/Unity/$version/Editor/Unity.exe" \
+          "$HOME/Unity/Hub/Editor/$version/Editor/Unity.exe"; do
+          if [[ -x "$hub" ]]; then editor="$hub"; break; fi
+        done
+        ;;
+    esac
   fi
   if [[ -n "$editor" ]]; then
     "$UNITY_BIN" --no-banner run . -e "$editor" --no-tail --timeout 1800 -- \

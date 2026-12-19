@@ -5,10 +5,13 @@ namespace HotUpdate.Home
     /// <summary>
     /// 切后台自动暂停的接线器（可删）：
     /// 挂到常驻对象上，收到「切到后台」时调 <see cref="GamePause.Pause"/>，
-    /// 回到前台时**不**自动恢复（避免玩家回来就被打死）。
+    /// 回到前台时**不**自动恢复（避免玩家回来就被打死）——而是由系统菜单
+    /// （<see cref="SystemMenu"/>，订阅了 <see cref="GamePause.Paused"/>）弹出来，
+    /// 等玩家自己点「继续」。
     ///
-    /// 由 <see cref="GameMain.Run"/> 通过 <see cref="Ensure"/> 挂上；
-    /// 不需要切后台自动暂停时删掉本文件并去掉 GameMain 里那一行即可。
+    /// 由 <see cref="GameMain.Run"/> 通过 <see cref="Ensure"/> 挂上；游戏退出时随
+    /// <see cref="GameScope"/> 一起销毁。不需要切后台自动暂停时删掉本文件并去掉
+    /// GameMain 里那一行即可。
     /// </summary>
     public class GamePauseWatcher : MonoBehaviour
     {
@@ -24,10 +27,11 @@ namespace HotUpdate.Home
 
             var go = new GameObject("[GamePauseWatcher]");
             DontDestroyOnLoad(go);
+            GameScope.Track(go);
             _instance = go.AddComponent<GamePauseWatcher>();
         }
 
-        /// <summary>销毁监听器（游戏退出时调用，避免常驻对象在下一款游戏里继续生效）。</summary>
+        /// <summary>销毁监听器（游戏退出时由 GameScope 代劳；这里保留给测试和手动清理）。</summary>
         public static void Destroy()
         {
             if (_instance == null)
@@ -35,8 +39,17 @@ namespace HotUpdate.Home
                 return;
             }
 
+            GameScope.Untrack(_instance.gameObject);
             Destroy(_instance.gameObject);
             _instance = null;
+        }
+
+        private void OnDestroy()
+        {
+            if (_instance == this)
+            {
+                _instance = null;
+            }
         }
 
         private void OnApplicationPause(bool paused)

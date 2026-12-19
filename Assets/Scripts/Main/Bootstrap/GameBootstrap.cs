@@ -1,6 +1,11 @@
+using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.IO;
 using Common.GameModule;
 using Common.Localization;
+using Common.Settings;
+using Common.UI;
 using Common.Utilities;
 using Main.Config;
 using Main.Games;
@@ -19,15 +24,16 @@ namespace Main.Bootstrap
     ///
     /// 流程：
     /// 1. 初始化 HybridCLR（加载 AOT 补充元数据）
-    /// 2. 获取注册表：远程 games.json → 失败回退 StreamingAssets 内置
-    /// 3. 全局最低 App 版本门禁（registry.minAppVersion）
-    /// 4. 初始化 Addressables
-    /// 5. 分形态：
+    /// 2. 获取注册表：远程 games.json（可验签）→ 失败回退 StreamingAssets 内置
+    /// 3. 停服维护提示（服务器清单带了 maintenance 时停在启动界面）
+    /// 4. 全局最低 App 版本门禁（registry.minAppVersion，附「去更新」按钮）
+    /// 5. 初始化 Addressables
+    /// 6. 分形态：
     ///    - games 只有 1 条 → 自动进入（等价于旧"单游戏整体热更"体验）
     ///    - games 有 N 条   → 显示游戏大厅，点击后按需下载并进入
     ///
     /// 进入单个游戏（EnterGameRoutine）：
-    /// 按游戏对比版本 → 下载其 DLL（MD5 校验）→ Assembly.Load（跨游戏去重）
+    /// 按游戏对比版本 → 事务化下载其 DLL（MD5 校验）→ Assembly.Load（跨游戏去重）
     /// → 执行该游戏入口 → 按其 label 预下载资源 → 加载其入口场景。
     ///
     /// 失败策略：
@@ -35,7 +41,7 @@ namespace Main.Bootstrap
     /// - App 版本低于门禁：阻断并提示更新 App（无重试）
     /// - 服务器完全不可达：回退内置清单与内置 DLL（离线可玩内置版本）
     ///
-    /// 部署参数（服务器地址、超时）来自 Resources/HotUpdateConfig.asset；
+    /// 部署参数（服务器地址、超时、验签策略…）来自 Resources/HotUpdateConfig.asset；
     /// 游戏清单的"定义"在 Assets/HotUpdate/games.json，由打包工具发布。
     /// 将此组件挂载到 Splash 场景（Splash.unity）中的 GameObject 上。
     /// </summary>
@@ -44,6 +50,9 @@ namespace Main.Bootstrap
         [Header("代码热更新")]
         [Tooltip("是否联网检查更新。关闭 = 离线模式，直接使用 StreamingAssets 内置清单与 DLL。")]
         [SerializeField] private bool enableHotUpdate = true;
+
+        /// <summary>返回大厅时临时承托的空场景名（Unity 不允许卸载最后一个场景）。只建一次、重复使用。</summary>
+        private const string PlaceholderSceneName = "__HallPlaceholder";
 
         private HotUpdateConfig _config;
         private PatchUI _ui;
@@ -56,6 +65,18 @@ namespace Main.Bootstrap
         private System.Action _returnToHallHandler;
         private ScreenFader _fader;
         private SettingsPanel _settings;
+        private bool _flowStarted;
+
+        // 下载速度统计（按 0.5s 采样做滑动平均）
+        private long _lastSampleBytes;
+        private float _lastSampleTime;
+        private float _bytesPerSecond = -1f;
+
+        /// <summary>当前生效的清单版本（调试 HUD 用）；没拿到清单时为空。</summary>
+        public static string RegistryVersion { get; private set; }
+
+        /// <summary>当前进入的游戏版本（调试 HUD 用）；没进入游戏时为空。</summary>
+        public static string CurrentGameVersion { get; private set; }
 
         private static void Log(string msg)
         {
@@ -64,13 +85,14 @@ namespace Main.Bootstrap
 
         private void Start()
         {
-            Application.targetFrameRate = 60;
-
-            // 容器必须跨场景存活：子游戏场景以 Single 模式加载会销毁 Splash 场景，
-            // 只有 DontDestroyOnLoad 才能让游戏内调用 GameRuntime.RequestReturnToHall 得到响应
             DontDestroyOnLoad(gameObject);
             _returnToHallHandler = ReturnToHall;
             GameRuntime.ReturnToHallHandler = _returnToHallHandler;
+
+            // 全局设置（音乐/音效/震动/帧率）：主包和热更侧读写的是同一份数据（Common.PlayerSettings）
+            PlayerSettings.Load();
+            FrameRate.Apply();
+            PlayerSettings.Changed += FrameRate.Apply;
 
             _config = HotUpdateConfig.Load();
             GameUpdateManager.Configure(_config);
@@ -85,16 +107,20 @@ namespace Main.Bootstrap
             _ui = PatchUI.Create(transform);
             _ui.SetVersions(Application.version, null);
 
-            // 启动期设置面板（音乐/音效/震动）：挂到常驻容器下，右上角「设置」按钮打开。
-            // 此时热更代码还没加载，开关值先由面板自己保存；等热更 DLL 加载完（进入游戏）后，
-            // 用 HotUpdate.Home.GameSettings.Apply 把值同步过去（见 EnterGameRoutine）。
-            _settings = SettingsPanel.Ensure(transform, OnSettingsChanged);
+            // 设置面板（音乐/音效/震动/帧率/语言/缓存）：挂在常驻容器下，右上角「设置」按钮打开。
+            // 热更 DLL 还没加载时它就能用，因为数据在 Common 里。
+            _settings = SettingsPanel.Ensure(transform);
             _ui.ShowSettingsButton(() => _settings.Show());
+            _settings.SetCacheOptions(showCache: true, OnCacheCleared);
+
+            SmokeTest.Configure(this);
+            DebugHud.AttachIfEnabled(transform);
 
             // 启动画面首帧之后淡出，露出进度面板
             StartCoroutine(RevealAfterFirstFrame());
 
-            Log($"启动容器流程（服务器: {_config.ServerBaseUrl}）");
+            Log($"启动容器流程（服务器: {_config.ServerBaseUrl}，环境: {_config.ActiveEnvironmentName}）");
+            _flowStarted = true;
             _flowCoroutine = StartCoroutine(RunFlow());
         }
 
@@ -105,31 +131,8 @@ namespace Main.Bootstrap
             {
                 GameRuntime.ReturnToHallHandler = null;
             }
-        }
 
-        /// <summary>启动期设置面板改值：热更侧还没加载时先记着，加载后再同步（见 EnterGameRoutine）。</summary>
-        private void OnSettingsChanged(bool music, bool sfx, bool vibration)
-        {
-            Debug.Log($"[GameBootstrap] 设置变更: music={music}, sfx={sfx}, vibration={vibration}");
-        }
-
-        /// <summary>把启动期面板的开关值同步给热更侧的 GameSettings（热更 DLL 加载完成后调用）。</summary>
-        private void SyncSettingsToHotUpdate()
-        {
-            if (_settings == null)
-            {
-                return;
-            }
-
-            var type = System.Type.GetType("HotUpdate.Home.GameSettings, HotUpdate");
-            var apply = type?.GetMethod("Apply",
-                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
-            if (apply == null)
-            {
-                return;
-            }
-
-            apply.Invoke(null, new object[] { _settings.Music, _settings.Sfx, _settings.Vibration });
+            PlayerSettings.Changed -= FrameRate.Apply;
         }
 
         /// <summary>等首帧渲染完成后再淡出启动遮罩，避免启动瞬间露出天空盒。</summary>
@@ -171,15 +174,26 @@ namespace Main.Bootstrap
                 }
             }
 
+            // 远程清单验签（策略不是 Off 时）：验不过就当没拿到，回落到随包内置的那份
+            if (registry != null && !IsRegistryTrusted(registry))
+            {
+                registry = null;
+            }
+
             registry ??= _builtinRegistry;
             if (registry?.games == null || registry.games.Count == 0)
             {
-                _ui.ShowRetry(Localization.Get("ui.patch.step.registryFailed"), RetryFlow);
+                Fail("获取游戏清单失败（服务器不可达且无内置清单）");
                 yield break;
             }
 
+            RegistryVersion = registry.version;
             Log($"注册表就绪: {registry.games.Count} 个游戏 (version={registry.version ?? "内置"})");
             _ui.SetVersions(Application.version, registry.version);
+
+#if UNITY_EDITOR
+            ApplyEditorSourceManifest(registry);
+#endif
 
             // 注册表里的加密密钥（若配置启用了 UseRegistryKey）。
             // 必须早于任何加密资源的加载，所以放在这里而不是进入游戏时。
@@ -214,7 +228,20 @@ namespace Main.Bootstrap
                 }
             }
 
-            // ③ 全局最低 App 版本门禁
+            // ③ 停服维护：服务器明确要求停服时停在启动界面。
+            //    这个标记只写进服务器清单，离线内置清单没有它，断网时不会被误拦。
+            if (registry.maintenance)
+            {
+                var maintenance = string.IsNullOrEmpty(registry.maintenanceMessage)
+                    ? DefaultLocalization.Get("ui.patch.step.maintenance")
+                    : registry.maintenanceMessage;
+                _ui.SetStepKey("ui.patch.step.maintenance");
+                _ui.ShowBlocking(maintenance);
+                SmokeTest.Fail("停服维护: " + maintenance);
+                yield break;
+            }
+
+            // ④ 全局最低 App 版本门禁
             if (VersionUtils.IsBelow(Application.version, registry.minAppVersion))
             {
                 var message = DefaultLocalization.Format("ui.patch.step.appTooOld.message",
@@ -222,12 +249,23 @@ namespace Main.Bootstrap
                 Log(message);
                 _ui.SetStepKey("ui.patch.step.appTooOld");
                 _ui.ShowBlocking(message);
+
+                // 清单给了商店地址就提供「去更新」按钮
+                var updateUrl = string.IsNullOrEmpty(registry.appUpdateUrl)
+                    ? _config.AppUpdateUrl
+                    : registry.appUpdateUrl;
+                if (!string.IsNullOrEmpty(updateUrl))
+                {
+                    _ui.ShowUpdateButton(() => Application.OpenURL(updateUrl));
+                }
+
+                SmokeTest.Fail("App 版本过低: " + message);
                 yield break;
             }
 
-            // ④ 初始化 Addressables（进入任何游戏前都需要）
+            // ⑤ 初始化 Addressables（进入任何游戏前都需要）
             _ui.SetStepKey("ui.patch.step.initAddressables");
-            Log("④ 初始化 Addressables");
+            Log("⑤ 初始化 Addressables");
             // autoReleaseHandle 必须为 false：若 catalog 已缓存，初始化会在协程恢复前完成，
             // 自动释放后的句柄再读 Status 会抛 invalid operation handle
             var initHandle = Addressables.InitializeAsync(autoReleaseHandle: false);
@@ -236,8 +274,8 @@ namespace Main.Bootstrap
             if (initHandle.Status != AsyncOperationStatus.Succeeded)
             {
                 Log("Addressables 初始化失败，无法加载游戏场景");
-                _ui.ShowRetry(DefaultLocalization.Format("ui.patch.step.addressablesFailed",
-                    initHandle.OperationException?.Message), RetryFlow);
+                FailRetryable(DefaultLocalization.Format("ui.patch.step.addressablesFailed",
+                    initHandle.OperationException?.Message));
                 Addressables.Release(initHandle);
                 yield break;
             }
@@ -245,18 +283,122 @@ namespace Main.Bootstrap
             Log("Addressables 初始化成功");
             Addressables.Release(initHandle);
 
-            // ⑤ 分形态
+            // ⑥ 分形态
             if (registry.games.Count == 1)
             {
-                Log("⑤ 单游戏形态，自动进入");
+                Log("⑥ 单游戏形态，自动进入");
                 yield return EnterGameRoutine(registry.games[0]);
             }
             else
             {
-                Log($"⑤ 矩阵形态（{registry.games.Count} 个游戏），显示大厅");
+                Log($"⑥ 矩阵形态（{registry.games.Count} 个游戏），显示大厅");
                 ShowHall(registry);
             }
         }
+
+        /// <summary>远程清单是否可信：策略为 Off 时一律可信；Warn 只警告；Enforce 验不过就拒收。</summary>
+        private bool IsRegistryTrusted(GameRegistry registry)
+        {
+            var policy = _config.SignaturePolicy;
+            if (policy == RegistrySignaturePolicy.Off)
+            {
+                return true;
+            }
+
+            var result = RegistrySignature.Verify(registry, _config.RegistryPublicKey, out var detail);
+            if (result == RegistrySignature.Result.Valid)
+            {
+                Log("远程清单验签通过");
+                return true;
+            }
+
+            var message = $"远程清单验签未通过（{result}：{detail}），策略={policy}";
+            if (policy == RegistrySignaturePolicy.Enforce)
+            {
+                Debug.LogError($"[GameBootstrap] {message}，已丢弃远程清单并回落到内置清单");
+                return false;
+            }
+
+            Debug.LogWarning($"[GameBootstrap] {message}");
+            return true;
+        }
+
+#if UNITY_EDITOR
+        /// <summary>
+        /// Editor 专用：入口类 / 方法 / 程序集名以**源清单**（Assets/HotUpdate/games.json）为准。
+        ///
+        /// Editor 加载的是未混淆程序集，而发布清单（StreamingAssets / 服务器上的 games.json）
+        /// 里写的是上次打包时的混淆名。代码改了名、热更包还没重打时两者对不上，就会
+        /// 「热更代码加载失败」。真机不受影响（那条路径只认发布清单）。
+        /// </summary>
+        private static void ApplyEditorSourceManifest(GameRegistry registry)
+        {
+            try
+            {
+                var path = Path.Combine(Directory.GetCurrentDirectory(), "Assets/HotUpdate/games.json");
+                if (!File.Exists(path))
+                {
+                    return;
+                }
+
+                var source = JsonUtility.FromJson<SourceManifest>(File.ReadAllText(path));
+                if (source?.games == null)
+                {
+                    return;
+                }
+
+                foreach (var game in registry.games)
+                {
+                    var definition = source.games.Find(g => g.id == game.id);
+                    if (definition == null)
+                    {
+                        continue;
+                    }
+
+                    if (!string.IsNullOrEmpty(definition.entryAssembly))
+                    {
+                        game.entryAssembly = definition.entryAssembly;
+                    }
+
+                    if (!string.IsNullOrEmpty(definition.entryClass))
+                    {
+                        game.entryClass = definition.entryClass;
+                    }
+
+                    if (!string.IsNullOrEmpty(definition.entryMethod))
+                    {
+                        game.entryMethod = definition.entryMethod;
+                    }
+
+                    if (!string.IsNullOrEmpty(definition.exitMethod))
+                    {
+                        game.exitMethod = definition.exitMethod;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                // 源清单读不了就按发布清单走（原行为）
+                Debug.LogWarning($"[GameBootstrap] 读取源清单失败，入口名以发布清单为准: {e.Message}");
+            }
+        }
+
+        [Serializable]
+        private class SourceGame
+        {
+            public string id;
+            public string entryAssembly;
+            public string entryClass;
+            public string entryMethod;
+            public string exitMethod;
+        }
+
+        [Serializable]
+        private class SourceManifest
+        {
+            public List<SourceGame> games = new();
+        }
+#endif
 
         /// <summary>重试：重跑当前环节（整个启动流程，或当前进入的游戏）。</summary>
         private void RetryFlow()
@@ -303,7 +445,8 @@ namespace Main.Bootstrap
             {
                 _ui.SetStepKey("ui.patch.step.downloadGame", gameName, remoteGame.version);
                 Log($"[{remoteGame.id}] 发现新版本 {remoteGame.version}，开始下载");
-                var downloadTask = GameUpdateManager.DownloadGame(remoteGame, OnDownloadProgress);
+                BeginTransferSample();
+                var downloadTask = GameUpdateManager.DownloadGame(remoteGame, OnDownloadProgress, OnTransferBytes);
                 yield return WaitForTask(downloadTask);
 
                 if (downloadTask.IsFaulted)
@@ -322,6 +465,7 @@ namespace Main.Bootstrap
                 Log($"[{remoteGame.id}] 下载成功");
             }
 
+            CurrentGameVersion = effective.version;
             _ui.SetVersions(Application.version, effective.version);
 
             // 2) 加载热更程序集并执行该游戏入口
@@ -333,9 +477,6 @@ namespace Main.Bootstrap
                 FailRetryable($"{gameName} 热更代码加载失败，详见日志");
                 yield break;
             }
-
-            // 热更代码已加载：把启动期设置面板的开关值同步给 HotUpdate.Home.GameSettings
-            SyncSettingsToHotUpdate();
 
             // 3) 按该游戏的 label 预下载资源；失败不阻塞（场景加载会按需拉取）
             //    先解析 label 对应的全部资源位置再下载：label 常同时命中场景与预制体等不同类型，
@@ -355,10 +496,22 @@ namespace Main.Bootstrap
             {
                 Log($"[{remoteGame.id}] label 命中 {locHandle.Result.Count} 个资源位置，开始下载");
                 // autoReleaseHandle 必须 false：自动释放后读 Status 会抛 invalid operation handle
+                BeginTransferSample();
                 var downloadHandle = Addressables.DownloadDependenciesAsync(locHandle.Result, false);
                 while (!downloadHandle.IsDone)
                 {
-                    OnDownloadProgress(downloadHandle.PercentComplete);
+                    // 用字节数算进度比 PercentComplete 准，还能显示大小和速度
+                    var status = downloadHandle.GetDownloadStatus();
+                    if (status.TotalBytes > 0)
+                    {
+                        OnTransferBytes(status.DownloadedBytes, status.TotalBytes);
+                        _ui.SetProgress(status.DownloadedBytes / (float)status.TotalBytes);
+                    }
+                    else
+                    {
+                        _ui.SetProgress(downloadHandle.PercentComplete);
+                    }
+
                     yield return null;
                 }
 
@@ -394,7 +547,6 @@ namespace Main.Bootstrap
             while (!loadHandle.IsDone)
             {
                 _ui.SetProgress(loadHandle.PercentComplete);
-                OnDownloadProgress(loadHandle.PercentComplete);
                 yield return null;
             }
 
@@ -416,12 +568,13 @@ namespace Main.Bootstrap
             _ui.Hide();
             _fader.Reveal();
             Log($"[{remoteGame.id}] 进入完成: {effective.scene}");
+            SmokeTest.Pass();
         }
 
         /// <summary>
         /// 返回大厅（供热更代码经 <see cref="GameRuntime.RequestReturnToHall"/> 触发）。
-        /// 执行该游戏的退出方法 → 卸载其场景 → 重跑容器流程
-        /// （矩阵形态回到大厅，单游戏形态重新进入该游戏）。
+        /// 执行该游戏的退出方法（它自己会卸载关卡场景、清掉常驻对象）→ 卸载入口场景 →
+        /// 重跑容器流程（矩阵形态回到大厅，单游戏形态重新进入该游戏）。
         /// </summary>
         public void ReturnToHall()
         {
@@ -443,13 +596,19 @@ namespace Main.Bootstrap
         {
             var game = _currentGame;
             Log($"[{game.id}] 收到返回大厅请求");
+            CurrentGameVersion = null;
             HotUpdateLoader.InvokeExit(game, Log);
 
             if (_sceneHandle.IsValid())
             {
-                // Unity 不允许卸载"最后一个已加载场景"：先建空场景承托再卸载子游戏场景
-                // （容器对象是 DontDestroyOnLoad，不依赖任何场景）
-                var placeholder = SceneManager.CreateScene("__HallPlaceholder");
+                // Unity 不允许卸载"最后一个已加载场景"：需要一个空场景承托再卸载子游戏场景。
+                // 占位场景只建一次，之后重复使用（以前每次返回都新建一个，矩阵形态下会越攒越多）
+                var placeholder = SceneManager.GetSceneByName(PlaceholderSceneName);
+                if (!placeholder.IsValid() || !placeholder.isLoaded)
+                {
+                    placeholder = SceneManager.CreateScene(PlaceholderSceneName);
+                }
+
                 SceneManager.SetActiveScene(placeholder);
 
                 // autoReleaseHandle 必须 false：默认 true 会在完成时自动释放，
@@ -486,11 +645,36 @@ namespace Main.Bootstrap
             _fader.Reveal();
         }
 
+        /// <summary>可重试的失败：提示 + 重试按钮（流程卡在当前环节）。</summary>
         private void FailRetryable(string message)
         {
             Log(message);
             _ui.SetStepKey("ui.patch.step.error");
             _ui.ShowRetry(message, RetryFlow);
+            SmokeTest.Fail(message);
+        }
+
+        /// <summary>不可重试的启动失败（清单都拿不到）：提示 + 重试按钮。</summary>
+        private void Fail(string message)
+        {
+            _ui.SetStepKey("ui.patch.step.registryFailed");
+            FailRetryable(Localization.Get("ui.patch.step.registryFailed"));
+        }
+
+        /// <summary>设置面板里点了「清理缓存」：本地状态全没了，重跑容器流程重新下载。</summary>
+        private void OnCacheCleared()
+        {
+            GameUpdateManager.ClearVerifyCache();
+            Debug.Log("[GameBootstrap] 本地热更缓存已清理，重新执行容器流程");
+            if (_currentGame != null)
+            {
+                // 游戏内清的：先回大厅（会退出游戏），再由容器流程重新下载
+                ReturnToHall();
+            }
+            else if (_flowStarted)
+            {
+                RetryFlow();
+            }
         }
 
         // ── 大厅 ──────────────────────────────────────────────────
@@ -531,6 +715,39 @@ namespace Main.Bootstrap
             {
                 Log($"下载进度: {percent}%");
             }
+        }
+
+        private void BeginTransferSample()
+        {
+            _bytesPerSecond = -1f;
+            _lastSampleBytes = 0;
+            _lastSampleTime = Time.realtimeSinceStartup;
+            _ui.ClearTransfer();
+        }
+
+        /// <summary>把已下载字节数显示到界面上，并按 0.5s 采样估算速度。</summary>
+        private void OnTransferBytes(long downloadedBytes, long totalBytes)
+        {
+            var now = Time.realtimeSinceStartup;
+            if (_bytesPerSecond < 0f)
+            {
+                _bytesPerSecond = 0f;
+                _lastSampleBytes = downloadedBytes;
+                _lastSampleTime = now;
+            }
+            else
+            {
+                var elapsed = now - _lastSampleTime;
+                if (elapsed >= 0.5f)
+                {
+                    var instant = (downloadedBytes - _lastSampleBytes) / elapsed;
+                    _bytesPerSecond = Mathf.Lerp(_bytesPerSecond, instant, 0.5f);
+                    _lastSampleBytes = downloadedBytes;
+                    _lastSampleTime = now;
+                }
+            }
+
+            _ui.SetTransfer(downloadedBytes, totalBytes, _bytesPerSecond);
         }
     }
 }

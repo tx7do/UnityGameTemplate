@@ -32,6 +32,25 @@ namespace Main.Games
         /// </summary>
         public string cryptoKey;
 
+        /// <summary>
+        /// 清单签名（RSA-SHA256，Base64）。签的是清单里影响客户端行为的全部字段，
+        /// 运行时按 <c>HotUpdateConfig.RegistrySignaturePolicy</c> 决定验不验、验不过怎么办。
+        /// 空表示没有签名。
+        /// </summary>
+        public string signature;
+
+        /// <summary>App 版本低于 <see cref="minAppVersion"/> 时，「去更新」按钮打开的地址。空表示不显示按钮。</summary>
+        public string appUpdateUrl;
+
+        /// <summary>
+        /// 停服维护：true 时客户端显示 <see cref="maintenanceMessage"/> 并停在启动界面。
+        /// 只会出现在服务器清单里——离线兜底的内置清单不带它，断网时不会被误拦。
+        /// </summary>
+        public bool maintenance;
+
+        /// <summary>停服时显示给玩家的说明。</summary>
+        public string maintenanceMessage;
+
         /// <summary>全部子游戏。1 条 = 单游戏形态，N 条 = 矩阵形态。</summary>
         public List<GameInfo> games = new();
 

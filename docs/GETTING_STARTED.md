@@ -8,7 +8,7 @@
 
 ## 2. 安装 HybridCLR
 
-菜单 `HybridCLR/Installer…` → Install。
+菜单 `HybridCLR/Installer…` → Install。命令行等价物：`-executeMethod EditorTools.HybridClrCliInstaller.Install`。
 
 安装器会自动下载与本机 Unity 版本匹配的 hybridclr / il2cpp_plus 源码。
 **HybridCLR 版本与 Unity 版本必须严格匹配**，不匹配时编辑器一切正常、真机会在热更初始化阶段直接崩，
@@ -31,9 +31,11 @@ Mono 下也能跑，但热更的 AOT 元数据路径只在 IL2CPP 下生效，�
 
 ## 6. 起本地服务器
 
-```bash
-python tools/serve_hotupdate.py
-```
+三选一（推荐第一个，不用装 Python、不用开终端）：
+
+- Unity 菜单 `Game/本地热更服务器` → 启动（默认「进入 Play 时自动启动」，端口 8080）
+- `python tools/serve_hotupdate.py`
+- `python tools/deploy.py --local <目录>`（要先部署到别处时）
 
 客户端固定走 `127.0.0.1:8080` 并绕过系统代理，不会被 Clash 之类劫持。
 
@@ -50,7 +52,8 @@ Play `Assets/AddressableAssets/Scenes/Splash.unity`，应该看到进度面板 �
 [SmokeProbe] 热更组件启动
 ```
 
-跑通说明代码热更、资源热更、按游戏下载三条链路都正常。按 Esc 可回到大厅流程。
+跑通说明代码热更、资源热更、按游戏下载三条链路都正常。按 Esc（或 Android 返回键）呼出游戏内菜单，
+从「返回大厅」可以走一遍退出清场流程。
 
 确认没问题后，把 `SceneProbe`/`SmokeProbe`/`Probe.prefab` 换成自己的玩法即可。
 
@@ -61,13 +64,8 @@ Play `Assets/AddressableAssets/Scenes/Splash.unity`，应该看到进度面板 �
 
 初始清单只有 `main` 一条，可以直接在 `Assets/Scripts/HotUpdate/Games/` 下写玩法。
 
-要加第二个游戏（变成游戏大厅矩阵形态）：
-
-```bash
-python tools/new_game.py mygame "我的游戏"
-```
-
-或 Unity 菜单 `Game/新建游戏…`。它会生成：
+要加第二个游戏（变成游戏大厅矩阵形态）：Unity 菜单 `Game/新建游戏…`（纯 C# 实现，不依赖 Python），
+或命令行 `python tools/new_game.py mygame "我的游戏"`。它会生成：
 
 - `Assets/Scripts/HotUpdate/Games/Mygame/` — 程序集 + 入口类
 - `Assets/AddressableAssets/Games/mygame/Scenes/Main.unity` — 入口场景占位
@@ -89,15 +87,19 @@ python tools/new_game.py mygame "我的游戏"
 [HotUpdateLoader] 已加载程序集: Hot.Game.Mygame
 ```
 
-真机连本地服务器时，把部署配置里的 `serverBaseUrl` 换成电脑的局域网 IP，并重跑
-`HotUpdate/Addressables/0. Setup` + `2. Build Addressables`（资源 URL 烘焙在 catalog 里）。
+一条命令的自动化验证：`python tools/player_smoke.py`——它用 `--smoke-test` 启动刚出的包，
+进入游戏自动退出，退出码 0 即链路通过（需要本地热更服务器在跑）。
+
+真机连本地服务器时，把部署配置里的 `serverBaseUrl` 换成电脑的局域网 IP（多套环境用 `Game/切换环境…`），
+并重跑 `HotUpdate/Addressables/0. Setup` + `2. Build Addressables`（资源 URL 烘焙在 catalog 里）。
 
 ## 上线前清单
 
-- [ ] `serverBaseUrl` 换成 HTTPS CDN
-- [ ] 主包版本号 `1.0.0`，`minAppVersion` 留空
-- [ ] 上传 `HybridCLRData/ServerOutput/` 全部内容到 CDN
-- [ ] 真机装包验证一次（不要只信编辑器）
+- [ ] `Game/热更诊断台` 的「上线预检」分区没有红色错误项
+- [ ] `serverBaseUrl` 换成 HTTPS CDN（或用 `Game/切换环境…` 切到 prod）
+- [ ] 主包版本号 `1.0.0`，`minAppVersion` 留空或按需设置
+- [ ] 上传 `HybridCLRData/ServerOutput/` 全部内容到 CDN（`python tools/deploy.py` 按安全顺序传）
+- [ ] 真机装包验证一次（不要只信编辑器；`python tools/player_smoke.py` 可自动判定）
 
 开了加密/混淆的话，再加这几条（详见 [CRYPTO.md](CRYPTO.md)）：
 

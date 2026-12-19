@@ -4,13 +4,14 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
 
-namespace Main.UI
+namespace Common.UI
 {
     /// <summary>
-    /// 运行时代码构建 uGUI 的公共辅助（PatchUI 与 GameHallUI 共用）。
+    /// 运行时代码构建 uGUI 的公共辅助（主包的 PatchUI / GameHallUI / SettingsPanel 与
+    /// 热更侧的界面共用）。放在 Common 是因为主包与热更程序集都引用它，
     /// 不依赖任何场景、预制体或字体资产。
     /// </summary>
-    internal static class UiBuilder
+    public static class UiBuilder
     {
         private static Sprite _whiteSprite;
 
@@ -20,10 +21,16 @@ namespace Main.UI
 
         /// <summary>
         /// 创建 Overlay Canvas（含 Scaler/Raycaster），并确保 EventSystem 存在。
+        /// 传了 parent 就挂到它下面（不传则留在场景根）。
         /// </summary>
-        public static Canvas CreateOverlayCanvas(string name, int sortingOrder)
+        public static Canvas CreateOverlayCanvas(string name, int sortingOrder, Transform parent = null)
         {
             var canvasGO = new GameObject(name, typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            if (parent != null)
+            {
+                canvasGO.transform.SetParent(parent, false);
+            }
+
             var canvas = canvasGO.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = sortingOrder;
@@ -121,6 +128,31 @@ namespace Main.UI
             return button;
         }
 
+        /// <summary>取按钮里的 Label 文本（CreateButton 把 Label 建在按钮子物体上）。</summary>
+        public static TextMeshProUGUI FindLabel(Button button)
+        {
+            return button == null ? null : FindLabel(button.transform);
+        }
+
+        /// <summary>取某个节点下名为 "Label" 的文本。</summary>
+        public static TextMeshProUGUI FindLabel(Transform node)
+        {
+            if (node == null)
+            {
+                return null;
+            }
+
+            foreach (var t in node.GetComponentsInChildren<TextMeshProUGUI>(true))
+            {
+                if (t.name == "Label")
+                {
+                    return t;
+                }
+            }
+
+            return null;
+        }
+
         private static Sprite CreateWhiteSprite()
         {
             var tex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
@@ -146,6 +178,28 @@ namespace Main.UI
             rt.pivot = pivot;
             rt.anchoredPosition = anchoredPosition;
             rt.sizeDelta = size;
+        }
+
+        /// <summary>
+        /// 让节点跟随屏幕安全区（刘海/挖孔/圆角/系统手势条）。
+        /// 必须在节点的锚点设置好之后调用：它记住当时的锚点，按安全区等比映射。
+        /// 适用于「父节点铺满屏幕」的元素，全屏底图不要加。
+        /// </summary>
+        public static void FitSafeArea(RectTransform rt)
+        {
+            if (rt == null)
+            {
+                return;
+            }
+
+            var fitter = rt.GetComponent<SafeAreaFitter>();
+            if (fitter == null)
+            {
+                fitter = rt.gameObject.AddComponent<SafeAreaFitter>();
+            }
+
+            fitter.Capture();
+            fitter.Apply();
         }
     }
 }

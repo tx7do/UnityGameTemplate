@@ -4,18 +4,21 @@ using UnityEngine;
 namespace HotUpdate.Home
 {
     /// <summary>
-    /// 音效/BGM 播放（挂在 DontDestroyOnLoad 的对象上，跨场景不断）。
+    /// 音效/BGM 播放（挂在 DontDestroyOnLoad 的对象上，跨场景不断；游戏退出时自动销毁）。
     ///
     /// 音频资源放进本游戏的 Addressables（label 同其它资源），
-    /// 在游戏入口里 Preload 或首次 Play 时按需加载。
+    /// 首次 Play 时按需加载；想避免首播卡顿就先 <see cref="Preload"/>。
+    /// 加载的句柄由 <see cref="ResLoader"/> 记着，游戏退出（<see cref="GameMain.Exit"/>）时统一释放。
     /// </summary>
     public class AudioManager : MonoBehaviour
     {
         private static AudioManager _instance;
 
         private readonly Dictionary<string, AudioClip> _cache = new();
+        private readonly ResLoader _loader = ResLoader.Create();
         private AudioSource _bgm;
         private AudioSource _sfx;
+        private CoroutineHandle _fade;
 
         [Range(0f, 1f)] public float bgmVolume = 0.6f;
         [Range(0f, 1f)] public float sfxVolume = 1f;
@@ -65,6 +68,7 @@ namespace HotUpdate.Home
                 {
                     var go = new GameObject("[AudioManager]");
                     DontDestroyOnLoad(go);
+                    GameScope.Track(go);
                     _instance = go.AddComponent<AudioManager>();
                 }
 
@@ -96,7 +100,12 @@ namespace HotUpdate.Home
             if (_instance == this)
             {
                 _instance = null;
+                GameScope.Untrack(gameObject);
             }
+
+            _fade.Stop();
+            _loader.Dispose();
+            _cache.Clear();
         }
 
         /// <summary>修改音量并持久化到 SaveSystem。</summary>
@@ -137,6 +146,9 @@ namespace HotUpdate.Home
             _ = GetClip(address);
         }
 
+        /// <summary>
+        /// 播放 BGM。已经在放同一首则不打断；换曲时按 fadeSeconds 做淡出 → 淡入。
+        /// </summary>
         public void PlayBgm(string address, float fadeSeconds = 0.3f)
         {
             var clip = GetClip(address);
@@ -145,14 +157,66 @@ namespace HotUpdate.Home
                 return;
             }
 
-            _bgm.clip = clip;
-            _bgm.volume = EffectiveBgmVolume;
-            _bgm.Play();
+            _fade.Stop();
+            if (fadeSeconds > 0f && _bgm.isPlaying)
+            {
+                // 交叉淡化：先把当前曲目压到 0，再换曲淡入。用 unscaled 时间的 Tween，
+                // 暂停（timeScale = 0）时也能把淡出播完
+                var target = clip;
+                var fade = fadeSeconds;
+                _fade = Tween.To(_bgm.volume, 0f, fade, v =>
+                {
+                    if (_bgm != null)
+                    {
+                        _bgm.volume = v;
+                    }
+                }, Tween.Ease.OutQuad, () => StartBgm(target, fade));
+                return;
+            }
+
+            StartBgm(clip, 0f);
         }
 
-        public void StopBgm()
+        /// <summary>停止 BGM；fadeSeconds &gt; 0 时先淡出。</summary>
+        public void StopBgm(float fadeSeconds = 0f)
         {
+            _fade.Stop();
+            if (fadeSeconds > 0f && _bgm.isPlaying)
+            {
+                _fade = Tween.To(_bgm.volume, 0f, fadeSeconds, v =>
+                {
+                    if (_bgm != null)
+                    {
+                        _bgm.volume = v;
+                    }
+                }, Tween.Ease.OutQuad, () => { if (_bgm != null) _bgm.Stop(); });
+                return;
+            }
+
             _bgm.Stop();
+        }
+
+        private void StartBgm(AudioClip clip, float fadeIn)
+        {
+            _bgm.clip = clip;
+            if (fadeIn > 0f)
+            {
+                var target = EffectiveBgmVolume;
+                _bgm.volume = 0f;
+                _bgm.Play();
+                _fade = Tween.To(0f, target, fadeIn, v =>
+                {
+                    if (_bgm != null)
+                    {
+                        _bgm.volume = v;
+                    }
+                });
+            }
+            else
+            {
+                _bgm.volume = EffectiveBgmVolume;
+                _bgm.Play();
+            }
         }
 
         public void PlaySfx(string address)
@@ -176,8 +240,9 @@ namespace HotUpdate.Home
                 return cached;
             }
 
-            var handle = UnityEngine.AddressableAssets.Addressables.LoadAssetAsync<AudioClip>(address);
-            var clip = handle.WaitForCompletion();
+            // 同步加载（首次会阻塞一下，要避免卡顿就先 Preload）；
+            // 地址不存在时 Addressables 会自己打异常日志，这里只要拿到 null
+            var clip = _loader.Load<AudioClip>(address);
             if (clip == null)
             {
                 Debug.LogWarning($"[AudioManager] 音频加载失败: {address}");

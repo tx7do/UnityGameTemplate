@@ -75,11 +75,14 @@
 
 | 阶段 | 失败时行为 |
 |------|-----------|
-| 获取远程注册表 | 回退 StreamingAssets 内置清单（离线可玩内置版本） |
+| 获取远程注册表 | 回退 StreamingAssets 内置清单（离线可玩内置版本）；清单配了签名时验不过同样回落 |
 | 拉不到清单且无内置 | 阻断 + 重试按钮 |
-| App 版本低于 `minAppVersion` | **阻断**：提示更新 App（无重试） |
-| 某游戏 DLL 下载/校验失败 | 阻断 + 重试按钮（重试只重跑该游戏） |
+| App 版本低于 `minAppVersion` | **阻断**：提示更新 App（清单给了 `appUpdateUrl` 时附「去更新」按钮跳商店） |
+| 服务器开启停服维护 | **阻断**：显示维护提示，停在启动界面（离线内置清单不受影响） |
+| 某游戏 DLL 下载/校验失败 | 阻断 + 重试按钮；单文件失败自动重试（间隔逐次加倍），超时按「空闲」判定而非总时长 |
+| 更新中途失败 | **事务化**：新 DLL 先下到临时目录，全部校验通过才整体切换，现有版本不受影响 |
 | 该游戏入口执行失败 | 阻断 + 重试（游戏逻辑不可用，不同于整体降级） |
+| 本地 DLL 被损坏 | 加载前复验失败时自动回落到保留的上一版（`dlls.prev/`），不行再重新下载 |
 | 资源预下载失败 | 记录日志，场景加载时按需拉取 |
 | 场景加载失败 | 阻断 + 重试按钮 |
 
@@ -87,6 +90,8 @@
 
 容器对象是 `DontDestroyOnLoad` 的：子游戏场景以 Single 模式加载后 Bootstrap 场景被卸载，
 但容器（GameBootstrap / PatchUI / GameHallUI）继续存活，因此游戏运行期间仍能响应返回请求。
+
+入口名一样，退出的调用链也是反射 + 混淆名。
 
 **热更侧的调用方式**（`Common` 已被 HotUpdate 程序集引用）：
 
@@ -96,15 +101,23 @@ using Common.GameModule;
 GameRuntime.RequestReturnToHall();   // 返回 false = 没有容器接管
 ```
 
+玩家通常不用直接调它：游戏内系统菜单（`SystemMenu`，Esc / Android 返回键）的
+「返回大厅」带二次确认，确认后才触发。
+
+**热更侧自己先清场**（`GameMain.Exit`，容器会先调它）：
+
+1. 清空事件总线、恢复暂停
+2. `GameFlow.UnloadCurrent()` 卸载自己 Additive 加载的关卡场景
+3. `GameScope.DisposeAll()` 销毁登记的常驻对象、跑清理回调、释放资源句柄
+
 **容器侧的处理顺序**（`GameBootstrap.ReturnToHallRoutine`）：
 
 1. 调用该游戏的退出方法（`games.json` 的 `exitMethod`，缺省约定 `"Exit"`；未声明则跳过）
-2. 卸载该游戏场景并释放句柄
+2. 卸载该游戏入口场景并释放句柄
    - Unity 不允许卸载「最后一个已加载场景」：先 `SceneManager.CreateScene` 建空场景承托再卸载
+     （占位场景只建一次，之后复用）
    - `Addressables.UnloadSceneAsync` 的 `autoReleaseHandle` **默认是 true**，不要对返回句柄再 Release
 3. 重跑容器流程：矩阵形态回到大厅（状态刷新），单游戏形态重新进入该游戏
-
-示例：`SmokeProbe` 里按 Esc 触发返回；`GameMain.Exit()` 是退出方法约定。
 
 ---
 
@@ -180,8 +193,11 @@ HotUpdate / 1. Build HotUpdate Package (一键打包)
 产出：`HybridCLRData/ServerOutput/`（games.json + 全部被引用的热更 DLL）。
 
 > 打包工具只发布 `games.json` 里声明的 DLL。HybridCLR 编译输出目录里还有主包等程序集，不会混入。
-> 一键打包会把 DLL 与内置 games.json 也拷进 `Assets/StreamingAssets/`（内置兜底版本）；
-> 只想更新服务器而不重新出主包时，执行 `HotUpdate/6. Generate Server Output` 即可。
+> 一键打包的完整链路：编译 → Obfuz 混淆 → 拷贝并生成清单 → DLL 加密（开着的话）→
+> **按密文回填清单哈希** → 清单签名（生成过密钥对的话）→ Addressables 打包。
+> 会把 DLL 与内置 games.json 拷进 `Assets/StreamingAssets/`（内置兜底版本）；
+> 只想更新服务器而不重新出主包时，执行 `HotUpdate/6. Generate Server Output` 即可
+> （它同样走加密 → 回填 → 签名，产物与一键打包一致）。
 
 ### 步骤 2：资源热更打包
 
@@ -277,24 +293,36 @@ python tools/new_game.py <gameId> "显示名"
 
 ## 菜单命令一览
 
-### 配置与代码热更新
+### 日常开发（Game/）
+
+| 菜单 | 说明 |
+|------|------|
+| `Game/热更诊断台` | 一键体检：环境、清单一致性（含 DLL 哈希逐个比对）、本地缓存、上线预检 |
+| `Game/本地热更服务器` | Unity 内置热更服务器（启停/端口/局域网/请求日志），进 Play 自动启动 |
+| `Game/新建游戏…` | 纯 C# 脚手架：程序集 + 入口类 + 入口场景 + 清单登记 |
+| `Game/切换环境…` | dev/test/prod 多套服务器地址一键切换 |
+| `Game/清单签名/生成密钥对` | RSA 密钥对：私钥不入库，公钥写入部署配置 |
+| `Game/调试/显示调试 HUD` | Play 时显示 FPS / 内存 / 清单与游戏版本 |
+| `Game/打开部署配置`、`Game/打包当前平台（开发包）`、`Game/打开存档目录` 等 | 配置与目录快捷方式 |
+
+### 配置与代码热更新（HotUpdate/）
 
 | 菜单 | 说明 |
 |------|------|
 | `HotUpdate/0. HotUpdate Config (部署配置)` | 打开/创建 HotUpdateConfig 资产 |
-| `HotUpdate/1. Build HotUpdate Package` | 一键代码打包 |
+| `HotUpdate/1. Build HotUpdate Package` | 一键代码打包（编译→混淆→发布→加密→哈希回填→签名→资源） |
 | `HotUpdate/2-5. ...` | 分步代码打包（高级） |
-| `HotUpdate/6. Generate Server Output` | 仅重新生成服务器输出（含 games.json） |
+| `HotUpdate/6. Generate Server Output` | 仅重新生成服务器输出（同样走加密/回填/签名） |
 | `HotUpdate/7. Open Server Output Folder` | 打开服务器输出目录 |
 | `HotUpdate/8. Clear Local HotUpdate Cache` | 清本地缓存，模拟首次安装 |
 
-### 资源热更新
+### 资源热更新（HotUpdate/Addressables/）
 
 | 菜单 | 说明 |
 |------|------|
 | `HotUpdate/Addressables/0. Setup Addressables Settings` | **首次初始化**（仅1次） |
 | `HotUpdate/Addressables/1. Check Addressables Status` | 检查配置状态 |
-| `HotUpdate/Addressables/2. Build Addressables` | **一键资源打包** |
+| `HotUpdate/Addressables/2. Build Addressables` | **一键资源打包**（每个游戏一个 Group） |
 | `HotUpdate/Addressables/3. Mark Assets as Addressable` | 仅标记资源 |
 | `HotUpdate/Addressables/4. Clean Build Cache` | 清理构建缓存 |
 
@@ -468,18 +496,18 @@ Android 额外验证 StreamingAssets 读取路径（AOT 元数据 + 内置 DLL �
 
 ### Q: MD5 校验能防篡改吗
 
-不能——MD5 只保证下载完整性（防传输损坏），不防恶意篡改。正式环境请使用 HTTPS CDN 保证传输安全；
-需要更强保证时，可给 games.json 增加签名字段（对 DLL 内容做 RSA/Ed25519 签名，主包内置公钥校验），
-扩展点在 `GameUpdateManager.DownloadGame` 的 MD5 校验处。
+不能——MD5 只保证下载完整性（防传输损坏），不防恶意篡改。模板内置了清单签名：
+菜单 `Game/清单签名/生成密钥对`，再把部署配置的「清单签名 → 策略」设为 `Warn`（验不过警告）
+或 `Enforce`（验不过就拒收远程清单、回落内置）。细节见 [docs/CRYPTO.md](CRYPTO.md) 的「清单签名」。
 
 MD5 会在**两处**用到：
 
 - 下载时：`GameUpdateManager.DownloadGame` 校验每个 DLL，不通过就重下
 - 加载前：`HotUpdateLoader.EnsureLoaded` 开头再复验一次本地文件（`GameUpdateManager.VerifyLocal`），
-  不通过就拒载 —— 防的是「下载后到加载前」这段窗口里文件被换掉
+  当前版本目录对不上会先回落 `dlls.prev/` 里上一版的完好文件，再不行才拒载重新下载
 
 注意 MD5 挡的是「随手替换」和「下载损坏」，有心人能连 `games.json` 一起改。
-要真正防篡改，还是得靠签名（上面那段）或加密（见 [docs/CRYPTO.md](CRYPTO.md)）。
+要真正防篡改，请开清单签名（上面那段）或加密（见 [docs/CRYPTO.md](CRYPTO.md)）。
 
 ### Q: 热更组件挂不上 / Missing 脚本
 

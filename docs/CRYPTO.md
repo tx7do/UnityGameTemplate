@@ -152,6 +152,36 @@ CryptoKeyFetcher.SetKeyFromLogin(loginResponse.cryptoKey, accountId);
 > 注意：`Registry` 密钥仍在启动时被下载到客户端，抓包可见，属于中等强度。
 > 真要藏，用 `Server` 那一档。
 
+## 清单签名
+
+`games.json` 是明文清单，里面的 MD5 只防传输损坏——能改清单的人把 MD5 一起改掉就行。
+签名把清单和「只有你有的私钥」绑在一起：客户端内置公钥，验签通过才认这份清单，
+改一个字都过不了。
+
+**开法（两条命令）：**
+
+1. 菜单 `Game/清单签名/生成密钥对`——生成 2048 位 RSA 密钥对：
+   私钥放 `HybridCLRData/Signing/registry-signing-key.xml`（HybridCLRData 已 gitignore，**私钥不入库**），
+   公钥自动写进 HotUpdateConfig 资产
+2. 把 HotUpdateConfig 的「清单签名 → 策略」设为：
+
+| 策略 | 行为 |
+|------|------|
+| `Off` | 不验签（默认；清单可被篡改） |
+| `Warn` | 验签失败只警告，照常用清单 |
+| `Enforce` | 验不过就**拒收远程清单**，回落到随包内置的那份 |
+
+只要私钥在打包机上，每次 `HotUpdate/1` 打包都会自动给两份 games.json 签名
+（签名内容覆盖：版本、门禁、停服、去更新地址、密钥、每个游戏的入口/场景/DLL MD5）。
+
+**注意两个前提：**
+
+- `Enforce` 下，打包机上没有私钥会直接报错拒绝打包——那样打出来的清单会被自己的客户端拒收。
+- 重新生成密钥对等于换锁：已安装的客户端里是旧公钥，`Enforce` 策略下会拒收新清单。换钥前先想清楚老版本。
+
+`RegistrySignature.BuildPayload` 把清单拼成规范文本（字段顺序固定、控制字符转义）再签 RSA-SHA256；
+签名本身存在清单的 `signature` 字段里，验签时先摘掉再拼文本。
+
 ## 入口名保护
 
 `games.json` 是明文清单，里面写着入口类名 `HotUpdate.Home.GameMain` 和方法名 `Run`。
@@ -312,16 +342,19 @@ CryptoKeyFetcher.SetKeyFromLogin(loginResponse.cryptoKey, accountId);
 
 ## 热更 DLL 的链路
 
-`HotUpdateBuildEditor.EncryptPublishedDlls` 在 MD5 写入注册表**之后**加密，
-所以 `games.json` 里的 MD5 记的是密文，与服务器上的文件一致，下载校验不受影响。
+`HotUpdateBuildEditor.EncryptPublishedDlls` 在注册表生成**之后**加密（对 StreamingAssets 内置兜底
+与服务器输出两处的 DLL 原地加密），随后 `RefreshPublishedDllHashes` 会**按磁盘上的最终文件回填**
+两份 games.json 里的 MD5 与大小——客户端下载校验的对象就是密文，两边永远一致。
+（没有这一步的话，清单里记的就是加密前的哈希，一开加密下载校验就全挂，Editor 下还测不出来。）
+最后 `HotUpdateSigning.SignPublishedRegistries` 给清单签名（生成过密钥对才会签）。
 
 `HotUpdateLoader.ReadAndDecrypt` 在 `Assembly.Load` 前解密，
-已下载的 DLL 与 StreamingAssets 兜底 DLL 走同一条路径。
+已下载的 DLL 与 StreamingAssets 兜底 DLL 走同一条解密路径。
 
 `HotUpdateLoader.EnsureLoaded` 的完整顺序：
 
 ```
-1. GameUpdateManager.VerifyLocal   ← 按 games.json 的 MD5 复验本地文件，不通过拒载
+1. GameUpdateManager.VerifyLocal   ← 按 games.json 的 MD5 复验本地文件，坏文件回落 dlls.prev
 2. DebuggerDetector.Check          ← 反调试（可选）
 3. 逐个 DLL：ReadAndDecrypt        ← 读密文 → 剥头 → 解密 → 清零临时缓冲
 4. GCHandle.Alloc(bytes, Pinned)   ← 钉住数组拿地址
@@ -335,11 +368,11 @@ CryptoKeyFetcher.SetKeyFromLogin(loginResponse.cryptoKey, accountId);
 **构建期顺序**（顺序不能颠倒）：
 
 ```
-编译热更 DLL → Obfuz 混淆 → 写 MD5 进 games.json → 加密 DLL
+编译热更 DLL → Obfuz 混淆 → 拷贝并生成 games.json（记 MD5） → 加密 DLL → 按密文回填 MD5 → 签名清单
 ```
 
-混淆必须早于加密（混淆改变内容），MD5 必须记最终形态（密文）——所以 MD5 在加密前算、
-但记的是加密后的文件，因为加密是原地覆盖。
+混淆必须早于加密（混淆改变内容）；MD5 必须记最终形态（密文），所以加密后统一回填；
+清单签名放在回填之后，签的是最终内容。
 
 ## 商业项目建议
 

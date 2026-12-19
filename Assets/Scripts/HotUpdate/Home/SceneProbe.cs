@@ -8,6 +8,8 @@ namespace HotUpdate.Home
     /// <summary>
     /// 入口场景里的启动探针：实例化热更预制体，验证「代码热更 + 资源热更」闭环。
     ///
+    /// 资源走 <see cref="ResLoader.Shared"/>，游戏退出时句柄会统一释放
+    /// （以前直接调 Addressables，句柄从不释放）。
     /// 场景本身由容器加载，这里只负责加载场景内容。换成自己的玩法后，
     /// 把这段 Start 换成真正的场景初始化（或整个删掉）。
     /// </summary>
@@ -18,7 +20,7 @@ namespace HotUpdate.Home
 
         private IEnumerator Start()
         {
-            var handle = Addressables.InstantiateAsync(ProbeAddress);
+            var handle = ResLoader.Shared.InstantiateAsync(ProbeAddress);
             yield return handle;
 
             if (handle.Status == AsyncOperationStatus.Succeeded)

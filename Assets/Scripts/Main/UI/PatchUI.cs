@@ -1,5 +1,7 @@
 using System;
 using Common.Localization;
+using Common.UI;
+using Common.Utilities;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -7,7 +9,7 @@ using TMPro;
 namespace Main.UI
 {
     /// <summary>
-    /// 热更/下载流程 UI：步骤状态 + 进度条 + 重试按钮 + 版本信息。
+    /// 热更/下载流程 UI：步骤状态 + 进度条 + 已下载大小/速度 + 重试按钮 + 「去更新」按钮 + 版本信息。
     ///
     /// 通过 <see cref="UiBuilder"/> 由代码构建（Overlay Canvas + uGUI），不依赖场景与预制体；
     /// 由 GameBootstrap 创建为自己的子物体，随 Splash 场景卸载自动销毁。
@@ -21,13 +23,16 @@ namespace Main.UI
         private static readonly Color TextColor = Color.white;
         private static readonly Color SubTextColor = new(0.75f, 0.75f, 0.75f);
         private static readonly Color ButtonColor = new(0.20f, 0.48f, 0.90f);
+        private static readonly Color UpdateColor = new(0.22f, 0.62f, 0.40f);
 
         private TextMeshProUGUI _statusText;
         private TextMeshProUGUI _percentText;
+        private TextMeshProUGUI _transferText;
         private TextMeshProUGUI _versionText;
         private Image _progressFill;
         private GameObject _retryButton;
         private GameObject _settingsButton;
+        private GameObject _updateButton;
         private string _appVersion = string.Empty;
         private string _hotVersion;
         private string _stepKey;      // 当前步骤的文案 key（SetStepKey 设置的，切语言时重新取）
@@ -35,9 +40,11 @@ namespace Main.UI
         private TextMeshProUGUI _titleText;
         private TextMeshProUGUI _retryLabel;
         private TextMeshProUGUI _settingsLabel;
+        private TextMeshProUGUI _updateLabel;
 
         private Action _onRetry;
         private Action _onSettings;
+        private Action _onUpdate;
         private float _targetProgress;
         private bool _indeterminate;
         private float _time;
@@ -87,6 +94,7 @@ namespace Main.UI
             _stepKey = null;
             _stepArgs = null;
             _statusText.text = step;
+            ClearTransfer();
         }
 
         /// <summary>
@@ -98,6 +106,7 @@ namespace Main.UI
             _stepKey = key;
             _stepArgs = args;
             _statusText.text = FormatStep(key, args);
+            ClearTransfer();
         }
 
         private static string FormatStep(string key, object[] args)
@@ -127,6 +136,24 @@ namespace Main.UI
             }
         }
 
+        /// <summary>
+        /// 显示「去更新」按钮（App 版本过低且清单给了商店地址时）。传 null 即隐藏。
+        /// </summary>
+        public void ShowUpdateButton(Action onUpdate)
+        {
+            _onUpdate = onUpdate;
+            if (_updateButton != null)
+            {
+                _updateButton.SetActive(onUpdate != null);
+            }
+        }
+
+        /// <summary>隐藏「去更新」按钮。</summary>
+        public void HideUpdateButton()
+        {
+            ShowUpdateButton(null);
+        }
+
         /// <summary>显示确定进度（0~1）。</summary>
         public void SetProgress(float progress)
         {
@@ -138,6 +165,38 @@ namespace Main.UI
         public void SetIndeterminate()
         {
             _indeterminate = true;
+        }
+
+        /// <summary>
+        /// 显示已下载大小与速度：「12.3 MB / 45.6 MB  1.2 MB/s」。
+        /// total ≤ 0 表示总大小未知，只显示已下载；bytesPerSecond &lt; 0 表示速度未知。
+        /// </summary>
+        public void SetTransfer(long downloadedBytes, long totalBytes, float bytesPerSecond)
+        {
+            if (_transferText == null)
+            {
+                return;
+            }
+
+            var text = totalBytes > 0
+                ? $"{FormatUtil.Bytes(downloadedBytes)} / {FormatUtil.Bytes(totalBytes)}"
+                : FormatUtil.Bytes(downloadedBytes);
+            var speed = FormatUtil.Speed(bytesPerSecond);
+            if (!string.IsNullOrEmpty(speed))
+            {
+                text += "   " + speed;
+            }
+
+            _transferText.text = text;
+        }
+
+        /// <summary>清掉已下载大小/速度的显示（换步骤时调用）。</summary>
+        public void ClearTransfer()
+        {
+            if (_transferText != null)
+            {
+                _transferText.text = string.Empty;
+            }
         }
 
         /// <summary>更新底部版本信息；热更版本为空时显示「内置」。</summary>
@@ -184,6 +243,11 @@ namespace Main.UI
                 _settingsLabel.text = Localization.Get("ui.patch.settings");
             }
 
+            if (_updateLabel != null)
+            {
+                _updateLabel.text = Localization.Get("ui.patch.update");
+            }
+
             if (_percentText != null && _indeterminate)
             {
                 _percentText.text = Localization.Get("ui.patch.waiting");
@@ -203,6 +267,7 @@ namespace Main.UI
                 _statusText.text = message;
             }
 
+            HideUpdateButton();
             _onRetry = onRetry;
             _retryButton.SetActive(onRetry != null);
             gameObject.SetActive(true);
@@ -223,6 +288,7 @@ namespace Main.UI
         /// <summary>重新显示（从大厅进入某游戏时）。</summary>
         public void Show()
         {
+            HideUpdateButton();
             gameObject.SetActive(true);
         }
 
@@ -230,8 +296,7 @@ namespace Main.UI
 
         private void Build()
         {
-            var canvas = UiBuilder.CreateOverlayCanvas("PatchCanvas", 1000);
-            canvas.transform.SetParent(transform, false);
+            var canvas = UiBuilder.CreateOverlayCanvas("PatchCanvas", 1000, transform);
 
             var root = UiBuilder.CreateImage(canvas.transform, "Panel", PanelColor);
             UiBuilder.Stretch(root.rectTransform);
@@ -253,38 +318,40 @@ namespace Main.UI
             _progressFill.fillAmount = 0f;
 
             _percentText = UiBuilder.CreateText(root.transform, "Percent", 18, SubTextColor, TextAnchor.MiddleCenter);
-            UiBuilder.SetBox(_percentText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -42f), new Vector2(300f, 26f));
+            UiBuilder.SetBox(_percentText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -38f), new Vector2(300f, 26f));
+
+            // 已下载大小 / 速度
+            _transferText = UiBuilder.CreateText(root.transform, "Transfer", 15, SubTextColor, TextAnchor.MiddleCenter);
+            UiBuilder.SetBox(_transferText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -64f), new Vector2(600f, 24f));
 
             var retry = UiBuilder.CreateButton(root.transform, "RetryButton", string.Empty, ButtonColor, () => _onRetry?.Invoke());
-            _retryLabel = FindLabel(retry);
+            _retryLabel = UiBuilder.FindLabel(retry);
             UiBuilder.SetBox(retry.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -120f), new Vector2(220f, 52f));
             _retryButton = retry.gameObject;
+
+            // 「去更新」：App 版本过低且清单给了商店地址时显示，位置与重试按钮相同（两者不同时出现）
+            var update = UiBuilder.CreateButton(root.transform, "UpdateButton", string.Empty, UpdateColor, () => _onUpdate?.Invoke());
+            _updateLabel = UiBuilder.FindLabel(update);
+            UiBuilder.SetBox(update.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -120f), new Vector2(220f, 52f));
+            _updateButton = update.gameObject;
+            _updateButton.SetActive(false);
 
             _versionText = UiBuilder.CreateText(root.transform, "Version", 15, SubTextColor, TextAnchor.MiddleCenter);
             UiBuilder.SetBox(_versionText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(900f, 24f));
 
-            // 右上角「设置」入口：只负责触发回调，面板由 GameBootstrap 挂的 SettingsPanel 显示
+            // 右上角「设置」入口：只负责触发回调，面板由 SettingsPanel 显示
             var settings = UiBuilder.CreateButton(root.transform, "SettingsButton", string.Empty, SubTextColor, () => _onSettings?.Invoke());
-            _settingsLabel = FindLabel(settings);
+            _settingsLabel = UiBuilder.FindLabel(settings);
             UiBuilder.SetBox(settings.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -24f), new Vector2(120f, 44f));
             _settingsButton = settings.gameObject;
             _settingsButton.SetActive(_onSettings != null);
 
+            // 贴边的元素跟随安全区（刘海/挖孔）
+            UiBuilder.FitSafeArea(_titleText.rectTransform);
+            UiBuilder.FitSafeArea(_versionText.rectTransform);
+            UiBuilder.FitSafeArea(settings.GetComponent<RectTransform>());
+
             OnLanguageChanged(null);
-        }
-
-        /// <summary>取按钮里的 Label 文本（UiBuilder.CreateButton 把 Label 建在按钮子物体上）。</summary>
-        private static TextMeshProUGUI FindLabel(Button button)
-        {
-            foreach (var t in button.GetComponentsInChildren<TextMeshProUGUI>(true))
-            {
-                if (t.name == "Label")
-                {
-                    return t;
-                }
-            }
-
-            return null;
         }
     }
 }

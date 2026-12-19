@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 using Common.Utilities;
 using Main.Config;
@@ -16,12 +17,31 @@ namespace Main.Games
     /// 其它游戏（以及公共程序集未变时）不受影响——这是矩阵形态与
     /// 旧"整体单版本"模型的本质区别。
     ///
+    /// 更新是事务化的：
+    /// - 全部 DLL 先下载到 <c>dlls.staging/</c> 并逐个校验，中途任何一步失败都不动现有文件；
+    /// - 全部就位后把旧的 <c>dlls/</c> 挪到 <c>dlls.prev/</c>（保留上一版），staging 换成 dlls，
+    ///   最后才写 state.json——「状态存在 = 完整可加载」；
+    /// - 当前版本的文件损坏时，<see cref="ResolveVerifiedDllPath"/> 会回落到 prev 里那份完好的旧文件。
+    ///
+    /// 网络上：超时按「空闲」算（连续收不到数据才算失败），单文件失败自动重试、间隔逐次加倍。
+    ///
     /// 注意：实际的 Assembly.Load 与入口调用由 <see cref="Main.HotUpdateLoader"/> 负责。
     /// </summary>
     public static class GameUpdateManager
     {
+        /// <summary>当前版本 DLL 所在目录名（Data/games/{id}/dlls/）。</summary>
+        public const string DllsDirName = "dlls";
+
+        /// <summary>下载中的临时目录名。</summary>
+        public const string StagingDirName = "dlls.staging";
+
+        /// <summary>上一版 DLL 的保留目录名（当前版本损坏时回落用）。</summary>
+        public const string PrevDirName = "dlls.prev";
+
         private static string _serverBaseUrl = HotUpdateConfig.DefaultServerBaseUrl;
-        private static HttpClient _httpClient = CreateHttpClient(30);
+        private static int _idleTimeoutSeconds = 30;
+        private static int _maxRetries = 2;
+        private static HttpClient _httpClient = CreateHttpClient();
 
         /// <summary>
         /// 已校验过的本地 DLL 清单（key = 文件路径 + 大小 + 修改时间）。
@@ -40,7 +60,7 @@ namespace Main.Games
         private static string RegistryUrl => $"{_serverBaseUrl}/games.json";
 
         /// <summary>
-        /// 注入部署配置（服务器地址 + 超时）。必须在第一次网络请求前调用。
+        /// 注入部署配置（服务器地址 + 超时 + 重试）。必须在第一次网络请求前调用。
         /// </summary>
         public static void Configure(HotUpdateConfig config)
         {
@@ -50,17 +70,28 @@ namespace Main.Games
             }
 
             _serverBaseUrl = config.ServerBaseUrl;
-            _httpClient = CreateHttpClient(config.RequestTimeoutSeconds);
-            AddressablesCrypto.CryptoLog.Info($"[GameUpdateManager] 服务器: {_serverBaseUrl}, 超时: {config.RequestTimeoutSeconds}s");
+            _idleTimeoutSeconds = config.RequestTimeoutSeconds;
+            _maxRetries = config.DownloadRetries;
+            _httpClient?.Dispose();
+            _httpClient = CreateHttpClient();
+            AddressablesCrypto.CryptoLog.Info($"[GameUpdateManager] 服务器: {_serverBaseUrl}, 空闲超时: {_idleTimeoutSeconds}s, 重试: {_maxRetries} 次");
         }
 
-        private static HttpClient CreateHttpClient(int timeoutSeconds)
+        private static HttpClient CreateHttpClient()
         {
-            // UseProxy=false：热更下载不走系统代理，避免本地测试时被 Clash 等代理劫持 localhost
+            // UseProxy=false：热更下载不走系统代理，避免本地测试时被 Clash 等代理劫持 localhost。
+            // 不设整体 Timeout：大文件在慢网上传得久但一直在进展，不该被总时限掐断；
+            // 超时改由每次请求自己的「空闲计时器」管（见 DownloadFileAsync）。
             return new HttpClient(new HttpClientHandler { UseProxy = false })
             {
-                Timeout = TimeSpan.FromSeconds(timeoutSeconds)
+                Timeout = Timeout.InfiniteTimeSpan
             };
+        }
+
+        /// <summary>本次请求的空闲计时器：这么久没动静就取消。</summary>
+        private static CancellationTokenSource NewIdleTimer()
+        {
+            return new CancellationTokenSource(TimeSpan.FromSeconds(_idleTimeoutSeconds));
         }
 
         // ── 注册表 ────────────────────────────────────────────────
@@ -73,7 +104,10 @@ namespace Main.Games
         {
             try
             {
-                var json = await _httpClient.GetStringAsync(RegistryUrl);
+                using var cts = NewIdleTimer();
+                using var response = await _httpClient.GetAsync(RegistryUrl, cts.Token);
+                response.EnsureSuccessStatusCode();
+                var json = await response.Content.ReadAsStringAsync();
                 var registry = JsonUtility.FromJson<GameRegistry>(json);
                 if (registry?.games == null || registry.games.Count == 0)
                 {
@@ -185,14 +219,14 @@ namespace Main.Games
         /// <summary>
         /// 校验某游戏本地 DLL 是否与注册表声明的 MD5 一致。
         ///
-        /// 下载时已经校验过一次，但那只管「刚下下来的」。本地文件是明文密文混存
-        /// 在 Data/games/{id}/dlls/ 下的，随手替换一个就能换掉游戏逻辑，
-        /// 所以加载前再复验一次：对不上就当作未就绪，让上层重新下载。
+        /// 下载时已经校验过一次，但那只管「刚下下来的」。本地文件在 Data/games/{id}/ 下，
+        /// 随手替换一个就能换掉游戏逻辑，所以加载前再复验一次：对不上就当作未就绪，让上层重新下载。
         ///
-        /// 本地没有时回落校验 StreamingAssets 内置 DLL（离线/首次安装会走它）——
-        /// 内置 DLL 也能被随手替换，不验的话这条路径等于没有校验。
+        /// 查找顺序：当前版本目录 dlls/ → 上一版目录 dlls.prev/ → StreamingAssets 内置 DLL。
+        /// 前两处都没有文件视为「尚未下载」，放行（交给内置那份）。
         ///
         /// 注意这挡不住有心人（他能连注册表一起改），挡的是「随手替换」和「下载损坏」。
+        /// 要真正防篡改请开清单签名（RegistrySignature）。
         /// </summary>
         /// <returns>true 表示全部校验通过（或注册表未声明 MD5，无从校验）</returns>
         public static bool VerifyLocal(GameInfo game, Action<string> onLog = null)
@@ -210,50 +244,77 @@ namespace Main.Games
                     continue;
                 }
 
-                var fileName = Path.GetFileName(entry.name);
-                var localPath = LocalGameDllPath(game.id, fileName);
-                var path = File.Exists(localPath) ? localPath : BuiltinDllPath(fileName);
-
-                if (path == null || !File.Exists(path))
+                if (ResolveVerifiedDllPath(game, entry) != null)
                 {
-                    // 两边都没有：可能尚未下载，交给上层决定
                     continue;
                 }
 
-                var cacheKey = VerifyCacheKey(path, entry.md5);
-                if (TryGetCachedVerify(cacheKey, out var cached))
+                var fileName = Path.GetFileName(entry.name);
+                if (!HasLocalDllCandidate(game, entry))
                 {
-                    if (cached)
+                    // 本地一份都没有：可能尚未下载，看内置那份
+                    var builtin = BuiltinDllPath(fileName);
+                    if (builtin != null && !VerifyFile(builtin, entry.md5))
                     {
-                        continue;
+                        log($"[GameUpdateManager] 内置 DLL 校验失败: {fileName}");
+                        return false;
                     }
 
-                    log($"[GameUpdateManager] 本地 DLL 校验失败（缓存）: {fileName}");
-                    return false;
+                    continue;
                 }
 
-                string actual;
-                try
-                {
-                    actual = CryptoUtils.MD5Bytes(File.ReadAllBytes(path));
-                }
-                catch (Exception e)
-                {
-                    log($"[GameUpdateManager] 读取本地 DLL 失败: {fileName} ({e.Message})");
-                    return false;
-                }
-
-                var pass = string.Equals(actual, entry.md5, StringComparison.OrdinalIgnoreCase);
-                RememberVerify(cacheKey, pass);
-
-                if (!pass)
-                {
-                    log($"[GameUpdateManager] 本地 DLL 校验失败: {fileName}, 实际={actual}, 预期={entry.md5}");
-                    return false;
-                }
+                log($"[GameUpdateManager] 本地 DLL 校验失败: {fileName}, 预期={entry.md5}");
+                return false;
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// 找一份「内容与清单 MD5 一致」的本地 DLL：先看当前版本目录，再看上一版目录。
+        /// 清单没给 MD5 时取第一份存在的。都没有返回 null。
+        /// </summary>
+        public static string ResolveVerifiedDllPath(GameInfo game, DllEntry entry)
+        {
+            if (game == null || entry == null || string.IsNullOrEmpty(entry.name))
+            {
+                return null;
+            }
+
+            string firstExisting = null;
+            foreach (var dir in new[] { DllsDir(game.id), PrevDir(game.id) })
+            {
+                var path = Path.Combine(dir, Path.GetFileName(entry.name));
+                if (!File.Exists(path))
+                {
+                    continue;
+                }
+
+                if (firstExisting == null)
+                {
+                    firstExisting = path;
+                }
+
+                if (string.IsNullOrEmpty(entry.md5) || VerifyFile(path, entry.md5))
+                {
+                    return path;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>当前版本目录或上一版目录里有没有这个 DLL 文件。</summary>
+        public static bool HasLocalDllCandidate(GameInfo game, DllEntry entry)
+        {
+            if (game == null || entry == null || string.IsNullOrEmpty(entry.name))
+            {
+                return false;
+            }
+
+            var fileName = Path.GetFileName(entry.name);
+            return File.Exists(Path.Combine(DllsDir(game.id), fileName))
+                   || File.Exists(Path.Combine(PrevDir(game.id), fileName));
         }
 
         /// <summary>
@@ -274,6 +335,30 @@ namespace Main.Games
         }
 
         // ── 校验缓存 ──────────────────────────────────────────────
+
+        /// <summary>算一次文件的 MD5 并与期望值比较（结果按「路径+大小+时间+期望值」缓存）。</summary>
+        private static bool VerifyFile(string path, string expectedMd5)
+        {
+            var cacheKey = VerifyCacheKey(path, expectedMd5);
+            if (TryGetCachedVerify(cacheKey, out var cached))
+            {
+                return cached;
+            }
+
+            bool pass;
+            try
+            {
+                pass = string.Equals(CryptoUtils.MD5Bytes(File.ReadAllBytes(path)), expectedMd5,
+                    StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception)
+            {
+                pass = false;
+            }
+
+            RememberVerify(cacheKey, pass);
+            return pass;
+        }
 
         private static string VerifyCacheKey(string path, string expectedMd5)
         {
@@ -303,7 +388,7 @@ namespace Main.Games
             }
         }
 
-        /// <summary>清空校验缓存（测试用；正常流程不需要）。</summary>
+        /// <summary>清空校验缓存（测试用，以及清缓存之后）。</summary>
         public static void ClearVerifyCache()
         {
             lock (VerifyCacheLock)
@@ -313,9 +398,12 @@ namespace Main.Games
         }
 
         /// <summary>
-        /// 下载某游戏的全部 DLL（逐一 MD5 校验），全部成功后保存本地状态。
+        /// 下载某游戏的全部 DLL（逐一 MD5 校验），全部成功后原子切换并保存本地状态。
         /// </summary>
-        public static async Task<bool> DownloadGame(GameInfo game, Action<float> onProgress = null)
+        /// <param name="onProgress">整体进度 0~1（按已完成的文件数）</param>
+        /// <param name="onBytes">已下载字节数 / 预期总字节数（总大小未知时第二项为 0），用于显示大小与速度</param>
+        public static async Task<bool> DownloadGame(GameInfo game, Action<float> onProgress = null,
+            Action<long, long> onBytes = null)
         {
             if (game?.dlls == null || game.dlls.Count == 0)
             {
@@ -323,9 +411,21 @@ namespace Main.Games
                 return false;
             }
 
+            var count = game.dlls.Count;
+            var expectedTotal = 0L;
+            foreach (var entry in game.dlls)
+            {
+                expectedTotal += Math.Max(0, entry.size);
+            }
+
+            var stagingDir = StagingDir(game.id);
             try
             {
-                var count = game.dlls.Count;
+                // 1) 全部下载到临时目录：任何一步失败都不碰现有文件
+                DeleteDirectory(stagingDir);
+                Directory.CreateDirectory(stagingDir);
+
+                long downloadedTotal = 0;
                 for (var i = 0; i < count; i++)
                 {
                     var entry = game.dlls[i];
@@ -333,7 +433,11 @@ namespace Main.Games
                     var fileName = Path.GetFileName(entry.name);
                     var url = $"{_serverBaseUrl}/{fileName}";
                     AddressablesCrypto.CryptoLog.Info($"[GameUpdateManager] ({i + 1}/{count}) 下载 {url}");
-                    var bytes = await DownloadFile(url, p => onProgress?.Invoke((i + p) / count));
+                    var baseBytes = downloadedTotal;
+                    var bytes = await DownloadWithRetryAsync(url, fileName, n => onBytes?.Invoke(baseBytes + n, expectedTotal));
+                    downloadedTotal += bytes.LongLength;
+                    onProgress?.Invoke((i + 1f) / count);
+                    onBytes?.Invoke(downloadedTotal, expectedTotal);
 
                     if (!string.IsNullOrEmpty(entry.md5))
                     {
@@ -341,21 +445,26 @@ namespace Main.Games
                         if (!string.Equals(md5, entry.md5, StringComparison.OrdinalIgnoreCase))
                         {
                             Debug.LogError($"[GameUpdateManager] MD5 校验失败: {fileName}, 计算={md5}, 预期={entry.md5}");
+                            DeleteDirectory(stagingDir);
                             return false;
                         }
 
                         AddressablesCrypto.CryptoLog.Info($"[GameUpdateManager] MD5 校验通过: {fileName}");
                     }
 
-                    var localPath = LocalGameDllPath(game.id, fileName);
-                    Directory.CreateDirectory(Path.GetDirectoryName(localPath));
-                    await File.WriteAllBytesAsync(localPath, bytes);
+                    await File.WriteAllBytesAsync(Path.Combine(stagingDir, fileName), bytes);
                 }
 
-                // 全部 DLL 就位后才写状态，保证"状态存在 = 完整可加载"
-                var statePath = LocalStatePath(game.id);
-                Directory.CreateDirectory(Path.GetDirectoryName(statePath));
-                await File.WriteAllTextAsync(statePath, JsonUtility.ToJson(game, true));
+                // 2) 全部就位才切换：旧的挪到 prev（保留上一版），staging 换成 dlls
+                if (!SwapInStaged(stagingDir, DllsDir(game.id), PrevDir(game.id)))
+                {
+                    Debug.LogError($"[GameUpdateManager] {game.id} 切换新版本失败，现有文件未改动");
+                    DeleteDirectory(stagingDir);
+                    return false;
+                }
+
+                // 3) 最后才写状态，保证"状态存在 = 完整可加载"
+                AtomicFile.WriteAllText(LocalStatePath(game.id), JsonUtility.ToJson(game, true));
 
                 AddressablesCrypto.CryptoLog.Info($"[GameUpdateManager] {game.id} 下载完成，版本 {game.version}（{count} 个 DLL）");
                 return true;
@@ -363,38 +472,117 @@ namespace Main.Games
             catch (Exception e)
             {
                 Debug.LogError($"[GameUpdateManager] {game.id} 下载失败: {e.Message}");
+                try
+                {
+                    DeleteDirectory(stagingDir);
+                }
+                catch (Exception)
+                {
+                    // 清不掉临时目录也不影响下次（开始时会重建）
+                }
+
                 return false;
             }
         }
 
         /// <summary>
-        /// 下载文件，返回完整字节数组。
-        /// 使用 MemoryStream 以支持 ContentLength 未知的情况。
+        /// 把 staging 换成 current：current 存在时先整体挪到 previous（失败就退化成复制）。
+        /// 任何情况下 previous 里都是一份完整的旧版本，current 里是一份完整的新版本。
         /// </summary>
-        private static async Task<byte[]> DownloadFile(string url, Action<float> onProgress)
+        internal static bool SwapInStaged(string staging, string current, string previous)
         {
-            using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+            try
+            {
+                DeleteDirectory(previous);
+                if (Directory.Exists(current))
+                {
+                    try
+                    {
+                        Directory.Move(current, previous);
+                    }
+                    catch (IOException)
+                    {
+                        CopyDirectory(current, previous);
+                        DeleteDirectory(current);
+                    }
+                }
+
+                try
+                {
+                    Directory.Move(staging, current);
+                }
+                catch (IOException)
+                {
+                    // 目录改名失败（文件被占用等）：退化成逐个文件覆盖
+                    Directory.CreateDirectory(current);
+                    CopyDirectory(staging, current);
+                    DeleteDirectory(staging);
+                }
+
+                return true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[GameUpdateManager] 版本目录切换异常: {e.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>带重试的下载：失败后间隔逐次加倍（0.5s、1s、2s…，上限 8s）。</summary>
+        private static async Task<byte[]> DownloadWithRetryAsync(string url, string fileName, Action<long> onBytes)
+        {
+            var attempts = _maxRetries + 1;
+            Exception last = null;
+            for (var attempt = 1; attempt <= attempts; attempt++)
+            {
+                try
+                {
+                    return await DownloadFileAsync(url, onBytes);
+                }
+                catch (Exception e)
+                {
+                    last = e;
+                    if (attempt >= attempts)
+                    {
+                        break;
+                    }
+
+                    var delay = TimeSpan.FromSeconds(Math.Min(8d, 0.5d * (1 << (attempt - 1))));
+                    Debug.LogWarning($"[GameUpdateManager] 下载 {fileName} 失败（第 {attempt}/{attempts} 次），" +
+                                     $"{delay.TotalSeconds:0.#}s 后重试: {e.Message}");
+                    await Task.Delay(delay);
+                }
+            }
+
+            throw last ?? new IOException("下载失败");
+        }
+
+        /// <summary>
+        /// 下载文件，返回完整字节数组。
+        /// 超时按「空闲」算：每收到一块数据就给计时器续命，只要还在进展就不会被判超时。
+        /// </summary>
+        private static async Task<byte[]> DownloadFileAsync(string url, Action<long> onBytes)
+        {
+            using var cts = NewIdleTimer();
+            using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token);
             response.EnsureSuccessStatusCode();
 
-            var total = response.Content.Headers.ContentLength ?? -1L;
             using var stream = await response.Content.ReadAsStreamAsync();
             using var memory = new MemoryStream();
 
             var buffer = new byte[81920];
-            int read;
             long downloaded = 0;
+            int read;
 
-            while ((read = await stream.ReadAsync(buffer, 0, buffer.Length)) > 0)
+            while ((read = await stream.ReadAsync(buffer, 0, buffer.Length, cts.Token)) > 0)
             {
                 memory.Write(buffer, 0, read);
                 downloaded += read;
-                if (total > 0)
-                {
-                    onProgress?.Invoke((float)downloaded / total);
-                }
+                onBytes?.Invoke(downloaded);
+                cts.CancelAfter(TimeSpan.FromSeconds(_idleTimeoutSeconds));
             }
 
-            onProgress?.Invoke(1f);
+            onBytes?.Invoke(downloaded);
             return memory.ToArray();
         }
 
@@ -406,16 +594,44 @@ namespace Main.Games
             return Path.Combine(Application.persistentDataPath, "Data", "games", gameId);
         }
 
+        /// <summary>当前版本 DLL 目录（Data/games/{id}/dlls/）</summary>
+        public static string DllsDir(string gameId) => Path.Combine(LocalGameDir(gameId), DllsDirName);
+
+        /// <summary>下载中的临时目录（Data/games/{id}/dlls.staging/）</summary>
+        public static string StagingDir(string gameId) => Path.Combine(LocalGameDir(gameId), StagingDirName);
+
+        /// <summary>上一版 DLL 目录（Data/games/{id}/dlls.prev/）</summary>
+        public static string PrevDir(string gameId) => Path.Combine(LocalGameDir(gameId), PrevDirName);
+
         /// <summary>游戏 DLL 本地路径（Data/games/{id}/dlls/&lt;fileName&gt;）</summary>
         public static string LocalGameDllPath(string gameId, string dllName)
         {
-            return Path.Combine(LocalGameDir(gameId), "dlls", Path.GetFileName(dllName));
+            return Path.Combine(DllsDir(gameId), Path.GetFileName(dllName));
         }
 
         /// <summary>游戏本地状态文件（Data/games/{id}/state.json）</summary>
         public static string LocalStatePath(string gameId)
         {
             return Path.Combine(LocalGameDir(gameId), "state.json");
+        }
+
+        // ── 目录辅助 ──────────────────────────────────────────────
+
+        private static void DeleteDirectory(string dir)
+        {
+            if (Directory.Exists(dir))
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        private static void CopyDirectory(string source, string dest)
+        {
+            Directory.CreateDirectory(dest);
+            foreach (var file in Directory.GetFiles(source))
+            {
+                File.Copy(file, Path.Combine(dest, Path.GetFileName(file)), true);
+            }
         }
     }
 }

@@ -14,31 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
   m_GroupName: Default Local Group
   m_GUID: 542ff6ec679935242b4c45ef1d6ce7dd
-  m_SerializeEntries:
-  - m_GUID: 0f053d6c08c74e8c9a1e782e11349130
-    m_Address: games/main/Scenes/Probe
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - games/main
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 419cf45c352c408082da62bfde7cd60f
-    m_Address: games/main/Scenes/Main
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - games/main
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 9dd9c1f94ad740b4dbaba578c9ceca79
-    m_Address: games/main/Levels/Level1
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - games/main
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: c9fe69fe566ec814a99ae131d88d9930
-    m_Address: games/main/Levels/Level2
-    m_ReadOnly: 0
-    m_SerializedLabels:
-    - games/main
-    FlaggedDuringContentUpdateRestriction: 0
+  m_SerializeEntries: []
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: f4cd695c5f1727a4994b58dee21c5848, type: 2}
   m_SchemaSet:

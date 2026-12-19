@@ -75,7 +75,7 @@ namespace HotUpdate.Home
             var address = LevelAddressFor(State.levelIndex);
             if (!string.IsNullOrEmpty(address))
             {
-                GameFlow.LoadLevel(address);
+                GameFlow.LoadLevel(address, LevelDisplayName(State.levelIndex));
             }
         }
 
@@ -92,7 +92,7 @@ namespace HotUpdate.Home
         {
             State.levelIndex = (State.levelIndex + 1) % 2;
             Save();
-            GameFlow.LoadLevel(LevelAddressFor(State.levelIndex));
+            GameFlow.LoadLevel(LevelAddressFor(State.levelIndex), LevelDisplayName(State.levelIndex));
         }
 
         /// <summary>清空存档（示例里的「重置」按钮）。</summary>
@@ -102,12 +102,24 @@ namespace HotUpdate.Home
             State.levelIndex = 0;
             Save();
             EventBus.Publish(new SampleEvents.ScoreChanged(State.score));
-            GameFlow.LoadLevel(FirstLevelAddress);
+            GameFlow.LoadLevel(FirstLevelAddress, LevelDisplayName(0));
         }
 
         private static string LevelAddressFor(int levelIndex)
         {
             return levelIndex == 0 ? FirstLevelAddress : SecondLevelAddress;
+        }
+
+        /// <summary>加载遮罩上给玩家看的关卡名（别把 Addressable 地址亮给玩家）。</summary>
+        private static string LevelDisplayName(int levelIndex)
+        {
+            var pattern = Common.Localization.Localization.Get("ui.sample.level");
+            if (pattern == "ui.sample.level")
+            {
+                pattern = "第 {0} 关";
+            }
+
+            return string.Format(pattern, levelIndex + 1);
         }
 
         private static void Save()
