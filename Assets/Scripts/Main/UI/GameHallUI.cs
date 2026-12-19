@@ -56,8 +56,9 @@ namespace Main.UI
         /// <param name="registry">服务端/内置注册表</param>
         /// <param name="builtinRegistry">内置注册表（用于计算状态文案，可为 null）</param>
         /// <param name="onEnter">点击某游戏时的回调</param>
+        /// <param name="onSettings">右上角「设置」回调（大厅是 PatchUI 隐藏后唯一的界面，没有它就够不着设置）</param>
         public static GameHallUI Create(Transform parent, GameRegistry registry,
-            GameRegistry builtinRegistry, Action<GameInfo> onEnter)
+            GameRegistry builtinRegistry, Action<GameInfo> onEnter, Action onSettings = null)
         {
             var go = new GameObject("GameHallUI");
             if (parent != null)
@@ -66,11 +67,11 @@ namespace Main.UI
             }
 
             var hall = go.AddComponent<GameHallUI>();
-            hall.Build(registry, builtinRegistry, onEnter);
+            hall.Build(registry, builtinRegistry, onEnter, onSettings);
             return hall;
         }
 
-        private void Build(GameRegistry registry, GameRegistry builtinRegistry, Action<GameInfo> onEnter)
+        private void Build(GameRegistry registry, GameRegistry builtinRegistry, Action<GameInfo> onEnter, Action onSettings)
         {
             _registry = registry;
             _builtinRegistry = builtinRegistry;
@@ -93,6 +94,16 @@ namespace Main.UI
 
             // 中部滚动列表：多少个游戏都放得下（以前的静态排布超过 ~5 个就溢出屏幕）
             BuildGameList(root.transform, registry, onEnter);
+
+            // 右上角「设置」：大厅显示期间 PatchUI 是隐藏的，这是唯一的设置入口
+            if (onSettings != null)
+            {
+                var settingsButton = UiBuilder.CreateButton(root.transform, "SettingsButton",
+                    Localization.Get("ui.patch.settings"), new Color(0.35f, 0.35f, 0.40f), () => onSettings?.Invoke());
+                UiBuilder.SetBox(settingsButton.GetComponent<RectTransform>(),
+                    new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -24f), new Vector2(120f, 44f));
+                UiBuilder.FitSafeArea(settingsButton.GetComponent<RectTransform>());
+            }
 
             RefreshLabels();
         }

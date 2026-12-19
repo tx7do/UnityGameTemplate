@@ -23,6 +23,8 @@ namespace PlayModeTests
         public IEnumerator TearDown()
         {
             GamePause.Resume();
+            Common.GameModule.GameRuntime.CurrentGameId = null;
+            Common.GameModule.GameRuntime.CurrentGameVersion = null;
             GameScope.DisposeAll();
             yield return null;
         }
@@ -103,6 +105,36 @@ namespace PlayModeTests
         public void Hide_WithoutShow_DoesNotThrow()
         {
             Assert.DoesNotThrow(() => SystemMenu.Hide());
+        }
+
+        [UnityTest]
+        public IEnumerator GameInfo_ShowsCurrentGame_AndHidesWhenEmpty()
+        {
+            var menu = SystemMenu.Ensure();
+            var info = menu.transform.Find("MenuCanvas/Overlay/MainView/GameInfo");
+            Assert.NotNull(info, "应构建游戏信息行");
+
+            // 不在游戏里：信息行隐藏
+            SystemMenu.Show();
+            yield return null;
+            Assert.IsFalse(info.gameObject.activeSelf, "没有当前游戏时信息行应隐藏");
+
+            // 容器写入信息桥（进入游戏的状态）：菜单呼出后显示游戏与版本
+            Common.GameModule.GameRuntime.CurrentGameId = "match";
+            Common.GameModule.GameRuntime.CurrentGameVersion = "20261219";
+            SystemMenu.Show();
+            yield return null;
+
+            Assert.IsTrue(info.gameObject.activeSelf);
+            StringAssert.Contains("match", info.GetComponent<TMPro.TextMeshProUGUI>().text);
+            StringAssert.Contains("20261219", info.GetComponent<TMPro.TextMeshProUGUI>().text);
+
+            // 回到大厅（信息清空）再呼出：信息行随之隐藏
+            Common.GameModule.GameRuntime.CurrentGameId = null;
+            Common.GameModule.GameRuntime.CurrentGameVersion = null;
+            SystemMenu.Show();
+            yield return null;
+            Assert.IsFalse(info.gameObject.activeSelf);
         }
     }
 }

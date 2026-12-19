@@ -5,6 +5,7 @@
 #   bash tools/ci.sh            # 全流程（PlayMode 冒烟依赖打包产物与本地服务器）
 #   bash tools/ci.sh editmode   # 只跑 EditMode
 #   bash tools/ci.sh playmode   # 只跑 PlayMode（假定已打包，脚本会自己起/停服务器）
+#   bash tools/ci.sh smoke      # 出包冒烟（需已出包且本地热更服务器在跑）
 #
 # 依赖：
 #   - 环境变量 UNITY 指向 Unity 可执行文件，或 PATH 里有 `unity` 包装脚本
@@ -61,11 +62,19 @@ trap cleanup EXIT
 
 run_unity_test() {
   local mode="$1" filter="${2:-}" out="Logs/ci_${1}.xml"
-  local args=(test . --mode "$mode" -o "$out" --no-color)
-  if [[ -n "$filter" ]]; then args+=(--filter "$filter"); fi
-  echo "==> unity test $mode ${filter:+(filter: $filter)}"
   local rc=0
-  "$UNITY_BIN" --no-banner "${args[@]}" 2>&1 | tail -20 || rc=$?
+  if [[ "$UNITY_BIN" == *Unity.exe ]]; then
+    # 没有 unity 包装脚本时退回编辑器原生 CLI（结果同样落在 $out）
+    local cli=(-batchmode -nographics -projectPath "$ROOT" -runTests -testPlatform "$mode" -testResults "$out" -logFile "Logs/ci_${mode}.log")
+    if [[ -n "$filter" ]]; then cli+=(-testFilter "$filter"); fi
+    echo "==> Unity.exe -runTests $mode ${filter:+(filter: $filter)}"
+    "$UNITY_BIN" "${cli[@]}" > /dev/null 2>&1 || rc=$?
+  else
+    local args=(test . --mode "$mode" -o "$out" --no-color)
+    if [[ -n "$filter" ]]; then args+=(--filter "$filter"); fi
+    echo "==> unity test $mode ${filter:+(filter: $filter)}"
+    "$UNITY_BIN" --no-banner "${args[@]}" 2>&1 | tail -20 || rc=$?
+  fi
   if [[ ! -f "$out" ]]; then
     echo "✗ $mode 未生成结果文件" >&2
     return 1
@@ -147,6 +156,10 @@ case "$MODE" in
     start_server || exit 1
     run_unity_test PlayMode || exit 1
     ;;
+  smoke)
+    echo "==> 出包冒烟（--smoke-test，需已出包且本地热更服务器在跑）"
+    python tools/player_smoke.py || exit 1
+    ;;
   all)
     run_unity_test EditMode || exit 1
     build_hotupdate || exit 1
@@ -154,7 +167,7 @@ case "$MODE" in
     run_unity_test PlayMode || exit 1
     ;;
   *)
-    echo "用法: bash tools/ci.sh [editmode|playmode|all]" >&2
+    echo "用法: bash tools/ci.sh [editmode|playmode|smoke|all]" >&2
     exit 1
     ;;
 esac

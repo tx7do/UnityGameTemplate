@@ -115,6 +115,31 @@ namespace EditorTools
 
             EditorGUILayout.Space(8);
             GUILayout.EndScrollView();
+
+            // 常用操作直达：检查完发现问题，一键跳到对应动作
+            using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
+            {
+                if (GUILayout.Button("清本地热更缓存", EditorStyles.toolbarButton))
+                {
+                    HotUpdateCacheMenu.ClearLocalHotUpdateCache();
+                    RunAllChecks();
+                }
+
+                if (GUILayout.Button("打开存档目录", EditorStyles.toolbarButton))
+                {
+                    GameDevEditor.OpenSaveDir();
+                }
+
+                if (GUILayout.Button("打开日志目录", EditorStyles.toolbarButton))
+                {
+                    GameDevEditor.OpenLogDir();
+                }
+
+                if (GUILayout.Button("打开服务器输出", EditorStyles.toolbarButton))
+                {
+                    HotUpdateBuildEditor.OpenServerOutputFolder();
+                }
+            }
         }
 
         private static void DrawIssue(DoctorIssue issue)

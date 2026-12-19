@@ -466,6 +466,8 @@ namespace Main.Bootstrap
             }
 
             CurrentGameVersion = effective.version;
+            Common.GameModule.GameRuntime.CurrentGameId = remoteGame.id;
+            Common.GameModule.GameRuntime.CurrentGameVersion = effective.version;
             _ui.SetVersions(Application.version, effective.version);
 
             // 2) 加载热更程序集并执行该游戏入口
@@ -597,6 +599,8 @@ namespace Main.Bootstrap
             var game = _currentGame;
             Log($"[{game.id}] 收到返回大厅请求");
             CurrentGameVersion = null;
+            Common.GameModule.GameRuntime.CurrentGameId = null;
+            Common.GameModule.GameRuntime.CurrentGameVersion = null;
             HotUpdateLoader.InvokeExit(game, Log);
 
             if (_sceneHandle.IsValid())
@@ -695,7 +699,7 @@ namespace Main.Bootstrap
             {
                 _hall?.Hide(); // 收起大厅，避免补丁面板下方按钮仍可点击
                 EnterGame(game);
-            });
+            }, () => _settings.Show());
         }
 
         // ── 辅助 ──────────────────────────────────────────────────

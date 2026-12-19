@@ -34,6 +34,7 @@ namespace HotUpdate.Home
         private GameObject _mainView;
         private GameObject _confirmView;
         private TextMeshProUGUI _title;
+        private TextMeshProUGUI _infoText;
         private TextMeshProUGUI _resumeLabel;
         private TextMeshProUGUI _settingsLabel;
         private TextMeshProUGUI _returnLabel;
@@ -172,6 +173,7 @@ namespace HotUpdate.Home
             _mainView.SetActive(true);
             _confirmView.SetActive(false);
             SetVisible(true);
+            RefreshLabels(); // 每次呼出都刷新当前游戏信息（可能换过游戏）
         }
 
         private void SetVisible(bool visible)
@@ -187,6 +189,23 @@ namespace HotUpdate.Home
             if (_title != null)
             {
                 _title.text = Localization.Get("ui.menu.title");
+            }
+
+            // 当前游戏信息走容器写入的信息桥（Common.GameModule.GameRuntime），
+            // 不在游戏里时隐藏这一行
+            if (_infoText != null)
+            {
+                var id = Common.GameModule.GameRuntime.CurrentGameId;
+                var version = Common.GameModule.GameRuntime.CurrentGameVersion;
+                if (string.IsNullOrEmpty(id))
+                {
+                    _infoText.gameObject.SetActive(false);
+                }
+                else
+                {
+                    _infoText.gameObject.SetActive(true);
+                    _infoText.text = string.IsNullOrEmpty(version) ? id : $"{id}  v{version}";
+                }
             }
 
             if (_resumeLabel != null)
@@ -242,6 +261,10 @@ namespace HotUpdate.Home
             _title = UiBuilder.CreateText(_mainView.transform, "Title", 30, TextColor, TextAnchor.MiddleCenter);
             UiBuilder.SetBox(_title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 150f), new Vector2(600f, 60f));
+
+            _infoText = UiBuilder.CreateText(_mainView.transform, "GameInfo", 16, SubTextColor, TextAnchor.MiddleCenter);
+            UiBuilder.SetBox(_infoText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 112f), new Vector2(600f, 28f));
 
             var resume = UiBuilder.CreateButton(_mainView.transform, "ResumeButton", string.Empty, PrimaryColor, Hide);
             _resumeLabel = UiBuilder.FindLabel(resume);

@@ -37,10 +37,11 @@ namespace PlayModeTests
             yield return null;
         }
 
-        private GameHallUI CreateHall(GameRegistry registry, GameRegistry builtin, System.Action<GameInfo> onEnter)
+        private GameHallUI CreateHall(GameRegistry registry, GameRegistry builtin, System.Action<GameInfo> onEnter,
+            System.Action onSettings = null)
         {
             _host = new GameObject("[GameHallTestHost]");
-            return GameHallUI.Create(_host.transform, registry, builtin, onEnter);
+            return GameHallUI.Create(_host.transform, registry, builtin, onEnter, onSettings);
         }
 
         private static GameInfo MakeGame(string id, string name, string version) => new GameInfo
@@ -188,6 +189,20 @@ namespace PlayModeTests
 
             Assert.AreEqual(0, hall.GetComponentsInChildren<Button>(true).Length);
             Assert.NotNull(hall.GetComponentInChildren<Canvas>());
+        }
+
+        [Test]
+        public void Create_WithSettingsCallback_ShowsSettingsButton_AndInvokes()
+        {
+            var registry = new GameRegistry { version = "1", games = { MakeGame("a", "A", "1") } };
+
+            var clicked = 0;
+            var hall = CreateHall(registry, null, null, () => clicked++);
+
+            var settings = hall.transform.Find("HallCanvas/Panel/SettingsButton");
+            Assert.NotNull(settings, "给了回调就应有设置按钮");
+            settings.GetComponent<Button>().onClick.Invoke();
+            Assert.AreEqual(1, clicked);
         }
 
         [Test]

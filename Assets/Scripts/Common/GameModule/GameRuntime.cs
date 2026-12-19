@@ -15,6 +15,16 @@ namespace Common.GameModule
         public static Action ReturnToHallHandler;
 
         /// <summary>
+        /// 当前游戏 id 与版本（容器进入游戏时写入、返回大厅时清空）。
+        /// 供热更侧界面显示「我在玩哪个游戏、什么版本」——热更程序集看不到主包，
+        /// 这是既定的信息桥（与 <see cref="ReturnToHallHandler"/> 同一通道）。
+        /// </summary>
+        public static string CurrentGameId;
+
+        /// <summary>当前游戏版本（未进入游戏时为 null）。</summary>
+        public static string CurrentGameVersion;
+
+        /// <summary>
         /// 请求返回大厅。返回 false 表示当前没有容器接管（如未在容器流程中）。
         /// </summary>
         public static bool RequestReturnToHall()
