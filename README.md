@@ -5,8 +5,7 @@
 拿到手就是一个能进游戏、能存档、能放音效、能热更的项目；`Assets/Scripts/HotUpdate/` 里全是你的代码，
 改完重新打包就能推给玩家，不用重发主包。
 
-> 骨架来自 [UnityHybridClrTemplate](https://github.com/tx7do/UnityHybridClrTemplate) 的容器模型：
-> 同一套代码既支持「单游戏」也支持「多游戏矩阵」，靠 `games.json` 的条目数切换，代码零改动。
+> 容器模型：同一套代码既支持「单游戏」也支持「多游戏矩阵」，靠 `games.json` 的条目数切换，代码零改动。
 
 ## 30 秒开始
 
