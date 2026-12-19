@@ -45,19 +45,20 @@ python tools/new_game.py mygame "我的游戏"   # 或 Unity 菜单 Game/新建�
 | 多档存档（0..99 槽位，切换/枚举/清空） | `Assets/Scripts/HotUpdate/Home/SaveSystem.cs` |
 | 最小可玩示例（加分/存档/切关卡，可删） | `Assets/Scripts/HotUpdate/Home/SampleGame.cs`、`LevelView.cs`、`LevelMarker.cs` |
 | 新建游戏脚手架（菜单纯 C#） | 菜单 `Game/新建游戏…`、`tools/new_game.py`（命令行） |
-| 一键 CI | `tools/ci.sh`（EditMode 单测 → 热更打包 → 起本地服务器 → PlayMode 冒烟） |
+| 一键 CI | `tools/ci.sh`（editmode / playmode / smoke / all 四种模式） |
 | 热更诊断台（体检/清单比对/缓存校验/上线预检） | 菜单 `Game/热更诊断台` |
 | 内置本地热更服务器（无需 Python） | 菜单 `Game/本地热更服务器` |
 | 环境切换（dev/test/prod 多套服务器地址） | 菜单 `Game/切换环境…` |
 | 部署上传（按资源→DLL→清单的安全顺序） | `tools/deploy.py` |
-| 出包冒烟（Player 自检退出码） | Player 加 `--smoke-test` 启动，`tools/player_smoke.py` 一条命令 |
+| 出包冒烟（Player 自检退出码） | 菜单 `Game/出包并冒烟`（出包→起服→自检一条龙）；或 Player 加 `--smoke-test` 启动，`tools/player_smoke.py` 一条命令 |
 | 调试 HUD（FPS/内存/清单与游戏版本） | Player 加 `--debug-hud`，或菜单 `Game/调试/显示调试 HUD` |
 | 清单签名（防 games.json 被篡改） | 菜单 `Game/清单签名/生成密钥对`，见 [docs/CRYPTO.md](docs/CRYPTO.md) |
 | 资源/源码加密（默认关闭） | `Packages/com.tx7do.addressables-crypto/`，见 [docs/CRYPTO.md](docs/CRYPTO.md) |
 | 热更 DLL 混淆（默认关闭） | 同上，`ObfuscateHotUpdateDlls` 勾选后接 Obfuz，含字符串加密 |
 | 密钥三级下发（Server → Registry → Embedded） | 同上，「密钥来源」一节 |
 | 入口名保护（清单存混淆名） | 同上，「入口名保护」一节 |
-| 出包 / 存档目录 / 日志目录 | 菜单 `Game/…` |
+| 移动端小件（安全区适配 / 返回键 / 震动封装） | `Common/UI/SafeAreaFitter`、`Common/Utilities/BackKey`、`Common/Utilities/Haptics` |
+| 出包 / 构建产物 / 存档目录 / 日志目录 | 菜单 `Game/…` |
 
 容器、热更、版本门禁、离线兜底、失败重试这些底层机制已经写好并测过，
 你要做的只是往 `Home/` 和各个游戏目录里写玩法。

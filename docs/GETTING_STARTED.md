@@ -87,7 +87,7 @@ Play `Assets/AddressableAssets/Scenes/Splash.unity`，应该看到进度面板 �
 [HotUpdateLoader] 已加载程序集: Hot.Game.Mygame
 ```
 
-一条命令的自动化验证：`python tools/player_smoke.py`——它用 `--smoke-test` 启动刚出的包，
+一条命令的自动化验证：菜单 `Game/出包并冒烟`（或 `python tools/player_smoke.py`）——它用 `--smoke-test` 启动刚出的包，
 进入游戏自动退出，退出码 0 即链路通过（需要本地热更服务器在跑）。
 
 真机连本地服务器时，把部署配置里的 `serverBaseUrl` 换成电脑的局域网 IP（多套环境用 `Game/切换环境…`），

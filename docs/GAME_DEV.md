@@ -375,6 +375,10 @@ SaveSystem.SlotDir(1);              // 槽目录（槽 0 是 save/ 根，其它�
 - `HotUpdate/8. Clear Local HotUpdate Cache` 模拟首次安装
 - `Game/打开存档目录`、`Game/打开 Player 日志目录`
 - `Splash.unity` 上的 `ConsoleToScreen` 会把日志打到屏幕上，真机调试用
+- 调试 HUD（FPS / 内存 / 清单与游戏版本）：菜单 `Game/调试/显示调试 HUD`，或 Player 加 `--debug-hud`
+- **出包冒烟一条龙**：菜单 `Game/出包并冒烟`——出包 → 自动起本地服务器 → 带 `--smoke-test` 跑 Player →
+  按退出码弹结果（0 进入游戏 / 1 流程失败 / 2 超时）。Editor 测不到的真机路径（读 DLL → 解密 →
+  Assembly.Load、AOT 元数据）靠它自动化；已有产物只跑冒烟用 `Game/出包冒烟（已有产物）`
 - 场景切换的空白帧由 `Main/UI/ScreenFader` 挡住：它挂在容器下并 `DontDestroyOnLoad`，
   加载前盖黑、新场景渲染出首帧后再淡出。**不要删它**，否则 Splash 结束进游戏会露空白
 - 你自己的场景如果在 `Awake/Start` 里要等异步数据，记得那几帧已经被遮罩盖住了，
@@ -386,8 +390,8 @@ SaveSystem.SlotDir(1);              // 槽目录（槽 0 是 save/ 根，其它�
 
 | 程序集 | 覆盖 |
 |--------|------|
-| `EditorTests` | 清单契约（`GameRegistryTests` + 新字段往返）、版本门禁（`VersionUtilsTests`）、MD5/加密（`CryptoUtilsTests`）、事件总线（`EventBusTests`）、缓动曲线（`TweenTests`）、热更配置（`HotUpdateConfigTests` + 环境列表）、更新管理（`GameUpdateManagerTests` + 事务切换/上一版回退 `GameUpdateManagerSwapTests`）、混淆映射（`ObfuzMappingReaderTests`）、加载器（`HotUpdateLoaderTests`）、平台判定（`PlatformUtilsTests`）、服务端密钥注入（`CryptoKeyFetcherTests`）、返回大厅契约（`GameBootstrapTests`）、屏幕日志（`ConsoleToScreenTests`）、多语言（`LocalizationTests`）、清单签名（`RegistrySignatureTests`）、原子写文件（`AtomicFileTests`）、字节格式化（`FormatUtilTests`）、全局玩家设置（`PlayerSettingsTests`）、打包流水线（`HotUpdateBuildPipelineTests`：哈希回填/清单签名）、内置热更服务器（`HotUpdateLocalServerTests`：文件服务/密钥兜底/404/穿越防护）、小工具契约（`MiscUtilityTests`：震动/帧率/缓存统计） |
-| `PlayModeTests` | 端到端冒烟（`HotUpdateFlowSmokeTests`）、对象池（`ObjectPoolTests`）、最小示例（`SampleGameTests`）、存档与多档槽位（`SaveSystemTests`）与存档加固（`SaveSystemHardeningTests`：备份恢复/版本迁移/加密）、暂停与切后台（`GamePauseTests`）、游戏内系统菜单（`SystemMenuTests`）、退出清场（`GameScopeTests`）、资源加载器（`ResLoaderTests`）、关卡卸载（`GameFlowUnloadTests`）、安全区（`SafeAreaFitterTests`）、补间运行时（`TweenRuntimeTests`）、加载遮罩（`LoadingOverlayTests`）、切关流程（`GameFlowTests`）、过渡遮罩（`ScreenFaderTests`）、热更界面（`PatchUITests` + 下载统计/去更新按钮）、游戏大厅与多语言刷新（`GameHallUITests`）、音频管理（`AudioManagerTests`）、服务端密钥拉取（`CryptoKeyFetcherTests`）、玩家设置（`GameSettingsTests` + 门面转发）、启动期设置面板（`SettingsPanelTests` + 帧率/缓存行） |
+| `EditorTests` | 清单契约（`GameRegistryTests` + 新字段往返）、版本门禁（`VersionUtilsTests`）、MD5/加密（`CryptoUtilsTests`）、事件总线（`EventBusTests`）、缓动曲线（`TweenTests`）、热更配置（`HotUpdateConfigTests` + 环境列表）、更新管理（`GameUpdateManagerTests` + 事务切换/上一版回退 `GameUpdateManagerSwapTests`）、混淆映射（`ObfuzMappingReaderTests`）、加载器（`HotUpdateLoaderTests`）、平台判定（`PlatformUtilsTests`）、服务端密钥注入（`CryptoKeyFetcherTests`）、返回大厅契约（`GameBootstrapTests`）、屏幕日志（`ConsoleToScreenTests`）、多语言（`LocalizationTests`）、清单签名（`RegistrySignatureTests`）、原子写文件（`AtomicFileTests`）、字节格式化（`FormatUtilTests`）、全局玩家设置（`PlayerSettingsTests`）、打包流水线（`HotUpdateBuildPipelineTests`：哈希回填/清单签名）、内置热更服务器（`HotUpdateLocalServerTests`：文件服务/密钥兜底/404/穿越防护）、小工具契约（`MiscUtilityTests`：震动/帧率/缓存统计/冒烟空转/返回键）、**下载路径真 HTTP 集成**（`GameUpdateManagerNetworkTests`：对着内置测试服务器真实下载，锁「MD5 不符时现有文件分毫不动」）、**空闲超时契约**（`GameUpdateManagerIdleTimeoutTests`：节流服务器证明「慢而不断必须成功、真卡死按空闲判失败」）、环境列表（`HotUpdateEnvironmentTests`）、入口可解析性/catalog 版本/产物查找（`AuditRoundFourTests`） |
+| `PlayModeTests` | 端到端冒烟（`HotUpdateFlowSmokeTests`）、对象池（`ObjectPoolTests`）、最小示例（`SampleGameTests`）、存档与多档槽位（`SaveSystemTests`）与存档加固（`SaveSystemHardeningTests`：备份恢复/版本迁移/加密）、暂停与切后台（`GamePauseTests`）、游戏内系统菜单（`SystemMenuTests`）、退出清场（`GameScopeTests`）、资源加载器（`ResLoaderTests`）、关卡卸载（`GameFlowUnloadTests`）、安全区（`SafeAreaFitterTests`）、补间运行时（`TweenRuntimeTests`）、加载遮罩（`LoadingOverlayTests`）、切关流程（`GameFlowTests`）、过渡遮罩（`ScreenFaderTests`）、热更界面（`PatchUITests` + 下载统计/去更新按钮）、游戏大厅与多语言刷新（`GameHallUITests`）、音频管理（`AudioManagerTests`）与 BGM 淡入淡出（`AudioManagerFadeTests`）、服务端密钥拉取（`CryptoKeyFetcherTests`）、玩家设置（`GameSettingsTests` + 门面转发）、启动期设置面板（`SettingsPanelTests` + 帧率/缓存行） |
 
 改了 `games.json` 结构、版本比较、事件总线或缓动逻辑后，跑一遍 `Window → General → Test Runner`。
 
@@ -410,6 +414,7 @@ unity test . --mode PlayMode -o Logs/test.xml
 bash tools/ci.sh            # 全流程（默认）
 bash tools/ci.sh editmode   # 只跑 EditMode 单测
 bash tools/ci.sh playmode   # 只跑 PlayMode 冒烟（假定已打包；脚本自己起/停服务器）
+bash tools/ci.sh smoke      # 出包冒烟（需已出包且本地热更服务器在跑）
 ```
 
 - 脚本默认用 `unity` 包装脚本（`unity test` / `unity run` 会等进程结束并透传退出码），
