@@ -135,7 +135,7 @@ namespace EditorTools
             }
         }
 
-        private static string Pascal(string gameId)
+        internal static string Pascal(string gameId)
         {
             var parts = gameId.Replace("-", "_").Split('_');
             var result = new StringBuilder();

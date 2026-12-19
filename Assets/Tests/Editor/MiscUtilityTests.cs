@@ -2,6 +2,7 @@ using System.IO;
 using Common.Settings;
 using Common.Storage;
 using Common.Utilities;
+using EditorTools;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -80,6 +81,36 @@ namespace EditorTests
             Assert.GreaterOrEqual(CacheManager.GameDataBytes, 0L);
             Assert.GreaterOrEqual(CacheManager.BundleCacheBytes, 0L);
             Assert.GreaterOrEqual(CacheManager.TotalBytes, 0L);
+        }
+
+        // ── SmokeTest / BackKey 的无环境契约 ─────────────────────
+
+        [Test]
+        public void SmokeTest_WithoutArg_IsNoOp()
+        {
+            // 测试进程没有 --smoke-test 参数：不应启用，Fail/Pass 也应是安全的空操作
+            Assert.IsFalse(Main.SmokeTest.IsEnabled, "冒烟模式不应被误启用");
+            Assert.DoesNotThrow(() => Main.SmokeTest.Fail("不应产生任何副作用"));
+            Assert.DoesNotThrow(() => Main.SmokeTest.Pass());
+        }
+
+        [Test]
+        public void BackKey_PressedThisFrame_IsSafeAndFalse()
+        {
+            // 编辑器批处理下没有按键输入：应安全返回 false（新旧输入系统两条路径都不抛）
+            Assert.DoesNotThrow(() => BackKey.PressedThisFrame());
+            Assert.IsFalse(BackKey.PressedThisFrame());
+        }
+
+        // ── GameDevEditor.Pascal（新建游戏的程序集命名规则） ─────
+
+        [Test]
+        public void Pascal_ConvertsIdToAssemblySegment()
+        {
+            Assert.AreEqual("Ddz", GameDevEditor.Pascal("ddz"));
+            Assert.AreEqual("MyGame", GameDevEditor.Pascal("my_game"));
+            Assert.AreEqual("MyGame2", GameDevEditor.Pascal("my_game_2"));
+            Assert.AreEqual("AB", GameDevEditor.Pascal("a-b"));
         }
     }
 }

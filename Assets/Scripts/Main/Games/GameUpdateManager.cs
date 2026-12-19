@@ -100,6 +100,7 @@ namespace Main.Games
         /// 获取远程注册表（服务器根目录 games.json）。
         /// 失败返回 null，由调用方回退到 StreamingAssets 内置清单。
         /// </summary>
+        /// <remarks>必须在主线程调用；续体依赖主线程泵，不要用 GetResult()/Wait() 阻塞主线程等待。</remarks>
         public static async Task<GameRegistry> FetchRemoteRegistry()
         {
             try
@@ -402,6 +403,11 @@ namespace Main.Games
         /// </summary>
         /// <param name="onProgress">整体进度 0~1（按已完成的文件数）</param>
         /// <param name="onBytes">已下载字节数 / 预期总字节数（总大小未知时第二项为 0），用于显示大小与速度</param>
+        /// <remarks>
+        /// 必须在主线程调用：返回的 Task 的续体（含 onProgress/onBytes 回调）依赖主线程泵，
+        /// <b>不要</b>用 GetResult()/Wait() 在主线程阻塞等待（会死锁）——协程里用
+        /// <c>yield return WaitForTask(task)</c> 轮询（GameBootstrap 的做法）。
+        /// </remarks>
         public static async Task<bool> DownloadGame(GameInfo game, Action<float> onProgress = null,
             Action<long, long> onBytes = null)
         {

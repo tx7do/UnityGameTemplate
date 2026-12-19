@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Main.Games;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace EditorTests
 {
@@ -136,6 +137,31 @@ namespace EditorTests
 
             // signature 不参与签名：同一份内容（含不同 signature）得到同一个 payload
             Assert.AreEqual(RegistrySignature.BuildPayload(a), RegistrySignature.BuildPayload(b));
+        }
+
+        [Test]
+        public void Payload_IsStableAcrossJsonRoundTrip()
+        {
+            // 现实路径：构建期对内存对象签名 → 落盘 JSON → 运行期反序列化后验签。
+            // 两边必须拼出同一个 payload，否则一切签名都白搭
+            var original = MakeRegistry();
+            var json = JsonUtility.ToJson(original);
+            var reparsed = JsonUtility.FromJson<GameRegistry>(json);
+
+            Assert.AreEqual(RegistrySignature.BuildPayload(original), RegistrySignature.BuildPayload(reparsed),
+                "JSON 往返后 payload 必须逐字节一致");
+        }
+
+        [Test]
+        public void SignVerifies_AfterJsonRoundTrip()
+        {
+            var original = MakeRegistry();
+            original.signature = RegistrySignature.Sign(original, _privateKey);
+
+            var reparsed = JsonUtility.FromJson<GameRegistry>(JsonUtility.ToJson(original));
+
+            Assert.AreEqual(RegistrySignature.Result.Valid,
+                RegistrySignature.Verify(reparsed, _publicKeyXml, out var detail), detail);
         }
 
         [Test]
