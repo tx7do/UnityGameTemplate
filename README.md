@@ -108,3 +108,7 @@ label `games/<gameId>`。不用手点。
 - 上线前把 `Game/打开部署配置` 里的 `serverBaseUrl` 换成正式 CDN（多套环境用 `Game/切换环境…`）
 - 开了加密/混淆后，`games.json` 必须与热更 DLL **同批产出**（入口名与 DLL 内容一一对应），别单独替换其中一个；打包脚本会在加密后自动按密文回填清单哈希并签名
 - 密钥不入库：`CryptoSettings.asset` 与 `symbol-mapping.xml`、签名私钥都已 gitignore，见 `docs/CRYPTO.md`
+
+## 许可
+
+[MIT](LICENSE) © tx7do
