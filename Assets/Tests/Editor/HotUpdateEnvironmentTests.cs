@@ -40,6 +40,19 @@ namespace EditorTests
         }
 
         [Test]
+        public void SelectEnvironment_Empty_ClearsBackToDefault()
+        {
+            // 「切换环境」菜单的「留空 = 回到默认 serverBaseUrl」是合法路径——
+            // 以前空名字被当成未知环境静默失败，用户以为切回去了实际没切
+            _config.AddOrUpdateEnvironment("prod", "https://cdn.example.com");
+            _config.SelectEnvironment("prod");
+
+            Assert.IsTrue(_config.SelectEnvironment(""));
+            Assert.AreEqual(string.Empty, _config.ActiveEnvironmentName);
+            Assert.AreEqual(HotUpdateConfig.DefaultServerBaseUrl, _config.ServerBaseUrl);
+        }
+
+        [Test]
         public void SelectUnknownEnvironment_ReturnsFalse()
         {
             Assert.IsFalse(_config.SelectEnvironment("nope"));

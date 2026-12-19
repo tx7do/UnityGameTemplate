@@ -394,11 +394,11 @@ SaveSystem.SlotDir(1);              // 槽目录（槽 0 是 save/ 根，其它�
 命令行跑法（不用开编辑器）：
 
 ```bash
-# 全量 EditMode（当前 199 项）
+# 全量 EditMode（当前 203 项）
 unity test . --mode EditMode -o Logs/test.xml
 # 只跑某个夹具
 unity test . --mode EditMode --filter "EventBusTests" -o Logs/test.xml
-# PlayMode（需要先打包并起本地热更服务器，冒烟用例才跑得过；当前 201 项）
+# PlayMode（需要先打包并起本地热更服务器，冒烟用例才跑得过；当前 202 项）
 unity test . --mode PlayMode -o Logs/test.xml
 ```
 

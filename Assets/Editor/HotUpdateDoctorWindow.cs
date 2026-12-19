@@ -498,7 +498,7 @@ namespace EditorTools
         }
 
         /// <summary>Editor 下入口按真名编译：清单里的（可能是混淆名的）入口最终能否落到这个类型。</summary>
-        private static bool EntryTypeResolvable(string sourceEntryClass)
+        internal static bool EntryTypeResolvable(string sourceEntryClass)
         {
             if (string.IsNullOrEmpty(sourceEntryClass))
             {

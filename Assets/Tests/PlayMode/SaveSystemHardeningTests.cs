@@ -225,6 +225,36 @@ namespace PlayModeTests
         }
 
         [Test]
+        public void EncryptedSave_WrongPassphrase_FailsToRead()
+        {
+            // 换口令 = 换密钥：旧密文解不开（padding 校验失败），返回 null 而不是抛异常
+            SaveSystem.SetEncryptionKey("口令A");
+            SaveSystem.Save(Key, new Payload { level = 1 });
+            SaveSystem.SetEncryptionKey("口令B");
+
+            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex(@"读取存档失败"));
+            Assert.IsNull(SaveSystem.Load<Payload>(Key), "错误口令下应返回 null");
+        }
+
+        [Test]
+        public void EncryptedBackup_RestoresCorruptedMainFile()
+        {
+            // 密文存档的备份恢复：存两次（第二次覆盖时留 .bak，备份也是密文），
+            // 主文件写坏（非密文非 JSON）→ 自动解密备份恢复
+            SaveSystem.SetEncryptionKey("口令");
+            SaveSystem.Save(Key, new Payload { level = 8, title = "密文备份" });
+            SaveSystem.Save(Key, new Payload { level = 8, title = "密文备份" });
+            File.WriteAllText(SavePath(), "{ not json");
+
+            LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex(@"存档损坏，已从备份恢复"));
+            var restored = SaveSystem.Load<Payload>(Key);
+
+            Assert.IsNotNull(restored, "主文件坏了应从（密文）备份恢复");
+            Assert.AreEqual(8, restored.level);
+            Assert.AreEqual("密文备份", restored.title);
+        }
+
+        [Test]
         public void DeleteSlot_AlsoRemovesBackups()
         {
             SaveSystem.Save(Key, new Payload { level = 1 });

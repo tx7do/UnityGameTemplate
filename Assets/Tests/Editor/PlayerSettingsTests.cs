@@ -3,6 +3,7 @@ using System.IO;
 using Common.Settings;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace EditorTests
 {
@@ -102,6 +103,21 @@ namespace EditorTests
             Assert.AreEqual(60, PlayerSettings.NormalizeFrameRate(75));
             Assert.AreEqual(30, PlayerSettings.NormalizeFrameRate(30));
             Assert.AreEqual(120, PlayerSettings.NormalizeFrameRate(120));
+        }
+
+        [Test]
+        public void CorruptedFile_FallsBackToDefaults()
+        {
+            // 设置文件损坏（写一半被杀进程、磁盘坏块）不应让启动失败——回退默认值
+            Directory.CreateDirectory(Path.GetDirectoryName(PlayerSettings.FilePath));
+            File.WriteAllText(PlayerSettings.FilePath, "{ not json");
+
+            LogAssert.Expect(LogType.Warning,
+                new System.Text.RegularExpressions.Regex(@"读取设置失败"));
+
+            PlayerSettings.ResetForTests();
+            Assert.IsTrue(PlayerSettings.Music, "损坏的设置文件应回退默认值而不是抛异常");
+            Assert.AreEqual(PlayerSettings.DefaultFrameRate, PlayerSettings.TargetFrameRate);
         }
 
         [Test]

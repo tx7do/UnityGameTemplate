@@ -84,5 +84,21 @@ namespace EditorTests
 
             Assert.IsNull(PlayerSmokeRunner.FindNewestPlayer(_dir), "只认可执行文件");
         }
+
+        // ── 诊断台：入口类可解析性 ───────────────────────────────
+
+        [Test]
+        public void EntryTypeResolvable_RealType_True()
+        {
+            Assert.IsTrue(HotUpdateDoctorWindow.EntryTypeResolvable("EditorTests.FakeEntry"),
+                "已编译程序集里的类型应能解析");
+        }
+
+        [Test]
+        public void EntryTypeResolvable_FakeType_False()
+        {
+            Assert.IsFalse(HotUpdateDoctorWindow.EntryTypeResolvable("No.Such.Type.Anywhere"),
+                "不存在的类型应返回 false（诊断台据此报「入口断链」）");
+        }
     }
 }

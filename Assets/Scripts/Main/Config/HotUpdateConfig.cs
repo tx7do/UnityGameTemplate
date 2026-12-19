@@ -138,10 +138,17 @@ namespace Main.Config
         public string RegistryPublicKey => (registryPublicKey ?? string.Empty).Trim();
 
         /// <summary>
-        /// 切换到指定环境。返回 false 表示没有这个名字的环境（此时不做任何改动）。
+        /// 切换到指定环境。空名字是合法输入 = 回到默认（serverBaseUrl）；
+        /// 其它不存在的名字返回 false 且不做任何改动。
         /// </summary>
         public bool SelectEnvironment(string name)
         {
+            if (string.IsNullOrEmpty(name))
+            {
+                activeEnvironment = string.Empty;
+                return true;
+            }
+
             if (FindEnvironment(name) == null)
             {
                 return false;

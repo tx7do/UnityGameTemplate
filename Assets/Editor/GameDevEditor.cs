@@ -424,6 +424,19 @@ namespace EditorTools
             Debug.Log($"[Save] 已清空存档: {dir}");
         }
 
+        [MenuItem(MenuRoot + "打开构建产物目录（Build）", priority = 44)]
+        public static void OpenBuildDir()
+        {
+            var dir = Path.Combine(Directory.GetCurrentDirectory(), "Build");
+            if (!Directory.Exists(dir))
+            {
+                Debug.Log($"[Build] 构建产物目录还不存在（先执行 Game/打包当前平台）: {dir}");
+                return;
+            }
+
+            EditorUtility.RevealInFinder(dir);
+        }
+
         [MenuItem(MenuRoot + "打开 Player 日志目录", priority = 42)]
         public static void OpenLogDir()
         {

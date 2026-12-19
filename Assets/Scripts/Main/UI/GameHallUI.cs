@@ -26,6 +26,7 @@ namespace Main.UI
 
         private TextMeshProUGUI _titleText;
         private TextMeshProUGUI _registryVersionText;
+        private TextMeshProUGUI _settingsLabel;
         private GameRegistry _registry;
         private GameRegistry _builtinRegistry;
 
@@ -99,10 +100,11 @@ namespace Main.UI
             if (onSettings != null)
             {
                 var settingsButton = UiBuilder.CreateButton(root.transform, "SettingsButton",
-                    Localization.Get("ui.patch.settings"), new Color(0.35f, 0.35f, 0.40f), () => onSettings?.Invoke());
+                    string.Empty, new Color(0.35f, 0.35f, 0.40f), () => onSettings?.Invoke());
                 UiBuilder.SetBox(settingsButton.GetComponent<RectTransform>(),
                     new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -24f), new Vector2(120f, 44f));
                 UiBuilder.FitSafeArea(settingsButton.GetComponent<RectTransform>());
+                _settingsLabel = UiBuilder.FindLabel(settingsButton);
             }
 
             RefreshLabels();
@@ -184,6 +186,12 @@ namespace Main.UI
             if (_registryVersionText != null && _registry != null)
             {
                 _registryVersionText.text = DefaultLocalization.Format("ui.hall.version", _registry.version, _registry.games.Count);
+            }
+
+            // 设置按钮文案也随语言刷新（大厅显示期间它是唯一的设置入口）
+            if (_settingsLabel != null)
+            {
+                _settingsLabel.text = DefaultLocalization.Get("ui.patch.settings");
             }
 
             for (var i = 0; i < _gameLabels.Count && i < _gameInfos.Count; i++)

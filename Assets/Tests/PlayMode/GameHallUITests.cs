@@ -164,7 +164,7 @@ namespace PlayModeTests
                 games = { MakeGame("a", "游戏 A", "1"), MakeGame("b", "游戏 B", "1") },
             };
 
-            var hall = CreateHall(registry, null, null);
+            var hall = CreateHall(registry, null, null, () => { });
 
             // 默认中文：标题为「游戏大厅」
             Assert.AreEqual("游戏大厅", FindText(hall, "HallCanvas/Panel/Title"));
@@ -176,10 +176,14 @@ namespace PlayModeTests
             Assert.AreEqual("游戏 A    Pending", FindLabel(hall, "Game_a"));
             Assert.AreEqual("游戏 B    Pending", FindLabel(hall, "Game_b"));
 
+            // 设置按钮文案（大厅期间唯一的设置入口）也应随语言刷新
+            Assert.AreEqual("Settings", FindLabel(hall, "SettingsButton"));
+
             // 切回中文
             Localization.Language = "zh-CN";
             Assert.AreEqual("游戏大厅", FindText(hall, "HallCanvas/Panel/Title"));
             Assert.AreEqual("游戏 A    待下载", FindLabel(hall, "Game_a"));
+            Assert.AreEqual("设 置", FindLabel(hall, "SettingsButton"));
         }
 
         [Test]
@@ -231,7 +235,9 @@ namespace PlayModeTests
 
         private static string FindLabel(GameHallUI hall, string buttonName)
         {
-            var button = hall.transform.Find($"HallCanvas/Panel/Scroll/Viewport/Content/{buttonName}");
+            // 游戏行在滚动 Content 里；SettingsButton 等固定按钮在 Panel 直下——两处都找
+            var button = hall.transform.Find($"HallCanvas/Panel/Scroll/Viewport/Content/{buttonName}")
+                        ?? hall.transform.Find($"HallCanvas/Panel/{buttonName}");
             Assert.NotNull(button, $"找不到按钮 {buttonName}");
             foreach (var t in button.GetComponentsInChildren<TextMeshProUGUI>(true))
             {

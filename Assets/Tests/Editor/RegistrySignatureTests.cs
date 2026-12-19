@@ -59,6 +59,22 @@ namespace EditorTests
         }
 
         [Test]
+        public void SignVerifies_WithSpecialCharactersInFields()
+        {
+            // 字段值带换行/反斜杠：payload 的转义必须保证签名往返一致
+            // （真实清单的游戏名完全可能包含这些字符）
+            var registry = MakeRegistry();
+            registry.games[0].name = "名字\n换行\\反斜杠=等号";
+            registry.maintenanceMessage = "多行\n维护公告\\路径";
+
+            registry.signature = RegistrySignature.Sign(registry, _privateKey);
+
+            var reparsed = JsonUtility.FromJson<GameRegistry>(JsonUtility.ToJson(registry));
+            Assert.AreEqual(RegistrySignature.Result.Valid,
+                RegistrySignature.Verify(reparsed, _publicKeyXml, out var detail), detail);
+        }
+
+        [Test]
         public void TamperedField_FailsVerification()
         {
             var registry = MakeRegistry();
