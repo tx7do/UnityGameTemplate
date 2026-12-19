@@ -262,6 +262,17 @@ namespace PlayModeTests
             Assert.AreEqual(0, SampleGame.State.levelIndex);
         }
 
+        [Test]
+        public void SwitchSlot_WrapsAroundAtMaxSlot()
+        {
+            // 槽位是 0..MaxSlot 循环：99 的下一槽应回到 0（以前被钳制在 99 卡住）
+            SampleGame.SwitchSlot(SaveSystem.MaxSlot);
+            Assert.AreEqual(SaveSystem.MaxSlot, SampleGame.ActiveSlot);
+
+            SampleGame.SwitchSlot(SampleGame.ActiveSlot + 1);
+            Assert.AreEqual(0, SampleGame.ActiveSlot, "最大槽的下一槽应循环回默认槽");
+        }
+
         [UnityTest]
         public IEnumerator SlotButton_ShowsCurrentSlot()
         {

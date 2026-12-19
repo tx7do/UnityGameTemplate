@@ -51,11 +51,15 @@ namespace HotUpdate.Home
 
         /// <summary>
         /// 切换存档槽（多档存档）：换到别的槽后内存态作废，下一次访问 State 会读新槽的档。
+        /// 槽位按 0..MaxSlot **循环**（99 的下一槽回到 0）。
         /// 只切「当前槽」，不主动重新进场景；要立刻按新档刷新界面再调 <see cref="Enter"/>。
         /// </summary>
         public static void SwitchSlot(int slot)
         {
-            SaveSystem.SwitchSlot(slot);
+            // 取模循环：+1 走到 99 后回 0，负数回卷到 99（以前直接钳制，到 99 就卡住不再动）
+            var count = SaveSystem.MaxSlot + 1;
+            var wrapped = ((slot % count) + count) % count;
+            SaveSystem.SwitchSlot(wrapped);
             _state = null;
 
             // 换槽 = 换一整套存档：广播一次新槽的分数，让已经挂着的 UI 立刻显示新档的数

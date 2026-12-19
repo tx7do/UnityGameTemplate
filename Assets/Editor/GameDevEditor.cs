@@ -45,6 +45,12 @@ namespace EditorTools
         {
             try
             {
+                // 当前场景有未保存改动时先问保存（NewScene/OpenScene 都会丢改动）；用户取消就中止
+                if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                {
+                    return;
+                }
+
                 var pascal = Pascal(gameId);
                 var asm = $"Hot.Game.{pascal}";
                 var scriptDir = $"Assets/Scripts/HotUpdate/Games/{pascal}";

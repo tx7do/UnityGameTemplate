@@ -468,7 +468,7 @@ namespace EditorTools
                     continue;
                 }
 
-                var state = TryLoadRegistry(statePath) == null ? null : TryLoadGameInfo(statePath);
+                var state = TryLoadGameInfo(statePath);
                 if (state == null)
                 {
                     issues.Add(new DoctorIssue(section, DoctorIssue.Level.Warn, $"{gameId}: state.json 解析失败"));
@@ -590,10 +590,60 @@ namespace EditorTools
                     ? new DoctorIssue(section, DoctorIssue.Level.Ok, "Obfuz 混淆已启用且加密虚拟机已生成")
                     : new DoctorIssue(section, DoctorIssue.Level.Error, "混淆开着但虚拟机代码未生成",
                         "跑一次 HotUpdate/1 会自动生成；生成产物必须提交，否则旧包解不开。"));
+            }
 
-                issues.Add(HotUpdateSigning.HasPrivateKey || config.SignaturePolicy != RegistrySignaturePolicy.Enforce
-                    ? new DoctorIssue(section, DoctorIssue.Level.Ok, "符号映射表不入库（.gitignore 已覆盖）")
-                    : new DoctorIssue(section, DoctorIssue.Level.Ok, "符号映射表不入库（.gitignore 已覆盖）"));
+            // AOT 明文检查：运行时读 AOT 元数据是原样字节直接交给 HybridCLR 的（从不解密），
+            // 历史上曾出现过「整目录加密把 AOT 也带上」的事故，真机必挂——这里把这类回归一眼拦住
+            var aotDir = Path.Combine("Assets/StreamingAssets", "AOT");
+            if (!Directory.Exists(aotDir))
+            {
+                issues.Add(new DoctorIssue(section, DoctorIssue.Level.Info,
+                    "还没有 AOT 元数据（先跑一次 HotUpdate/1 打包）"));
+            }
+            else
+            {
+                var aotDlls = Directory.GetFiles(aotDir, "*.dll");
+                var encrypted = new List<string>();
+                foreach (var dll in aotDlls)
+                {
+                    if (IsEncryptedHeader(dll))
+                    {
+                        encrypted.Add(Path.GetFileName(dll));
+                    }
+                }
+
+                if (encrypted.Count > 0)
+                {
+                    issues.Add(new DoctorIssue(section, DoctorIssue.Level.Error,
+                        $"AOT 元数据被加密了 {encrypted.Count} 个（运行时读 AOT 从不解密，真机必挂）: " +
+                        string.Join(", ", encrypted.Take(3)) + (encrypted.Count > 3 ? " …" : string.Empty),
+                        "重跑菜单 HotUpdate/4. Copy AOT to StreamingAssets（或 HotUpdate/1）恢复明文。"));
+                }
+                else
+                {
+                    issues.Add(new DoctorIssue(section, DoctorIssue.Level.Ok,
+                        $"AOT 元数据明文（{aotDlls.Length} 个）"));
+                }
+            }
+        }
+
+        /// <summary>文件头是否为加密格式（ACR1 / ACR2 魔数）。</summary>
+        private static bool IsEncryptedHeader(string path)
+        {
+            try
+            {
+                using var stream = File.OpenRead(path);
+                var head = new byte[4];
+                if (stream.Read(head, 0, 4) != 4)
+                {
+                    return false;
+                }
+
+                return head[0] == 'A' && head[1] == 'C' && head[2] == 'R' && (head[3] == '1' || head[3] == '2');
+            }
+            catch (Exception)
+            {
+                return false;
             }
         }
 

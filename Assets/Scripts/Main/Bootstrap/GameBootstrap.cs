@@ -664,6 +664,8 @@ namespace Main.Bootstrap
         /// <summary>设置面板里点了「清理缓存」：本地状态全没了，重跑容器流程重新下载。</summary>
         private void OnCacheCleared()
         {
+            // 面板是挂在本容器下的常驻单例：不关的话回到大厅后它还悬浮在屏幕上
+            _settings?.Hide();
             GameUpdateManager.ClearVerifyCache();
             Debug.Log("[GameBootstrap] 本地热更缓存已清理，重新执行容器流程");
             if (_currentGame != null)

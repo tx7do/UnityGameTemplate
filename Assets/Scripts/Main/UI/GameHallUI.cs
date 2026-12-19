@@ -91,24 +91,70 @@ namespace Main.UI
             UiBuilder.FitSafeArea(_titleText.rectTransform);
             UiBuilder.FitSafeArea(_registryVersionText.rectTransform);
 
-            // 按钮从上往下排；游戏数量极多时应换 ScrollView（模板保持最简实现）
+            // 中部滚动列表：多少个游戏都放得下（以前的静态排布超过 ~5 个就溢出屏幕）
+            BuildGameList(root.transform, registry, onEnter);
+
+            RefreshLabels();
+        }
+
+        /// <summary>中部滚动区域：每行一个游戏按钮，行高固定、超出可滚。</summary>
+        private void BuildGameList(Transform root, GameRegistry registry, Action<GameInfo> onEnter)
+        {
             const float rowHeight = 64f;
             const float rowGap = 14f;
-            var top = 240f;
+            const float rowWidth = 680f;
+
+            var scrollGo = new GameObject("Scroll", typeof(RectTransform), typeof(ScrollRect));
+            scrollGo.transform.SetParent(root, false);
+            var scroll = scrollGo.GetComponent<ScrollRect>();
+            scroll.horizontal = false;
+            scroll.scrollSensitivity = 40;
+            UiBuilder.SetBox(scrollGo.GetComponent<RectTransform>(),
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -60f), new Vector2(rowWidth + 40f, 560f));
+
+            // Viewport 负责裁剪（RectMask2D 不需要贴图）
+            var viewportGo = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
+            viewportGo.transform.SetParent(scrollGo.transform, false);
+            var viewport = viewportGo.GetComponent<RectTransform>();
+            UiBuilder.Stretch(viewport);
+            scroll.viewport = viewport;
+
+            // Content 顶对齐、高度随行数自动增长（LayoutGroup + Fitter）
+            var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            contentGo.transform.SetParent(viewportGo.transform, false);
+            var content = contentGo.GetComponent<RectTransform>();
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = new Vector2(1f, 1f);
+            content.pivot = new Vector2(0.5f, 1f);
+            content.anchoredPosition = Vector2.zero;
+            content.sizeDelta = new Vector2(0f, 0f);
+
+            var layout = contentGo.GetComponent<VerticalLayoutGroup>();
+            layout.childAlignment = TextAnchor.UpperCenter;
+            layout.childControlWidth = false;
+            layout.childControlHeight = false;
+            layout.childForceExpandWidth = false;
+            layout.childForceExpandHeight = false;
+            layout.spacing = rowGap;
+            layout.padding = new RectOffset(0, 0, 10, 10);
+            contentGo.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
             foreach (var game in registry.games)
             {
                 var current = game;
-                var button = UiBuilder.CreateButton(root.transform, $"Game_{current.id}", string.Empty, ButtonColor, () => onEnter?.Invoke(current));
+                var button = UiBuilder.CreateButton(contentGo.transform, $"Game_{current.id}", string.Empty, ButtonColor, () => onEnter?.Invoke(current));
                 UiBuilder.SetBox(button.GetComponent<RectTransform>(),
                     new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                    new Vector2(0f, top), new Vector2(680f, rowHeight));
-                top -= rowHeight + rowGap;
+                    Vector2.zero, new Vector2(rowWidth, rowHeight));
+                // 行高交给 LayoutElement 声明，Content 的首选高度据此增长
+                var element = button.gameObject.AddComponent<LayoutElement>();
+                element.minHeight = rowHeight;
+                element.preferredHeight = rowHeight;
 
                 _gameInfos.Add(current);
                 _gameLabels.Add(UiBuilder.FindLabel(button));
             }
-
-            RefreshLabels();
         }
 
         private void OnLanguageChanged(string _)

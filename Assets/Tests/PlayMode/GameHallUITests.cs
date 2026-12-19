@@ -68,9 +68,9 @@ namespace PlayModeTests
 
             var buttons = hall.GetComponentsInChildren<Button>(true);
             Assert.AreEqual(3, buttons.Length, "每个游戏应生成一个按钮");
-            Assert.NotNull(hall.transform.Find("HallCanvas/Panel/Game_a"));
-            Assert.NotNull(hall.transform.Find("HallCanvas/Panel/Game_b"));
-            Assert.NotNull(hall.transform.Find("HallCanvas/Panel/Game_c"));
+            Assert.NotNull(hall.transform.Find("HallCanvas/Panel/Scroll/Viewport/Content/Game_a"));
+            Assert.NotNull(hall.transform.Find("HallCanvas/Panel/Scroll/Viewport/Content/Game_b"));
+            Assert.NotNull(hall.transform.Find("HallCanvas/Panel/Scroll/Viewport/Content/Game_c"));
         }
 
         [Test]
@@ -137,7 +137,7 @@ namespace PlayModeTests
             GameInfo entered = null;
             var hall = CreateHall(registry, null, g => entered = g);
 
-            hall.transform.Find("HallCanvas/Panel/Game_b").GetComponent<Button>().onClick.Invoke();
+            hall.transform.Find("HallCanvas/Panel/Scroll/Viewport/Content/Game_b").GetComponent<Button>().onClick.Invoke();
 
             Assert.NotNull(entered);
             Assert.AreEqual("b", entered.id, "应回调被点击的那个游戏");
@@ -190,9 +190,33 @@ namespace PlayModeTests
             Assert.NotNull(hall.GetComponentInChildren<Canvas>());
         }
 
+        [Test]
+        public void Create_ManyGames_AllRowsExistInsideScrollContent()
+        {
+            // 12 个游戏：全部行都要在滚动 Content 里（以前的静态排布会溢出屏幕）
+            var registry = new GameRegistry { version = "1" };
+            for (var i = 0; i < 12; i++)
+            {
+                registry.games.Add(MakeGame($"g{i:00}", $"游戏 {i}", "1"));
+            }
+
+            var hall = CreateHall(registry, null, null);
+
+            var content = hall.transform.Find("HallCanvas/Panel/Scroll/Viewport/Content");
+            Assert.NotNull(content, "滚动 Content 应存在");
+            Assert.AreEqual(12, content.childCount, "12 个游戏应有 12 行");
+
+            var rows = hall.GetComponentsInChildren<Button>(true);
+            Assert.AreEqual(12, rows.Length);
+            for (var i = 0; i < 12; i++)
+            {
+                Assert.NotNull(content.Find($"Game_g{i:00}"), $"第 {i} 行应存在");
+            }
+        }
+
         private static string FindLabel(GameHallUI hall, string buttonName)
         {
-            var button = hall.transform.Find($"HallCanvas/Panel/{buttonName}");
+            var button = hall.transform.Find($"HallCanvas/Panel/Scroll/Viewport/Content/{buttonName}");
             Assert.NotNull(button, $"找不到按钮 {buttonName}");
             foreach (var t in button.GetComponentsInChildren<TextMeshProUGUI>(true))
             {

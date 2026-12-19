@@ -18,6 +18,7 @@
 
 import argparse
 import filecmp
+import hashlib
 import os
 import shutil
 import subprocess
@@ -75,12 +76,14 @@ def deploy_local(dest, apply_changes, prune):
         copied += 1
 
     if prune and apply_changes:
-        # 目标端存在、源端没有的文件：除了清单，多出来的都是过期产物
+        # 目标端存在、源端没有的文件：除了清单和运维手放的密钥，多出来的都是过期产物。
+        # crypto.key 是运维直接放到服务器根目录的（不发版换钥），不是构建产物，绝不能当垃圾删。
         source_files = {rel for _p, rel, _f in plan_files()}
+        protected = {"games.json", "crypto.key"}
         for base, _dirs, files in os.walk(dest):
             for name in files:
                 rel = os.path.relpath(os.path.join(base, name), dest).replace(os.sep, "/")
-                if rel not in source_files and rel != "games.json":
+                if rel not in source_files and rel not in protected:
                     print(f"  prune    {rel}")
                     os.remove(os.path.join(base, name))
 
@@ -112,13 +115,36 @@ def deploy_rsync(dest, apply_changes, prune):
             sys.exit(result.returncode)
 
 
+def verify_local(dest):
+    """部署后逐文件 MD5 校验目标端与源端一致（只支持 --local）。"""
+    bad = 0
+    for _phase, rel, full in plan_files():
+        target = os.path.join(dest, rel)
+        if not os.path.isfile(target):
+            print(f"  ✗ 缺失: {rel}")
+            bad += 1
+            continue
+        with open(full, "rb") as f:
+            h1 = hashlib.md5(f.read()).hexdigest()
+        with open(target, "rb") as f:
+            h2 = hashlib.md5(f.read()).hexdigest()
+        if h1 != h2:
+            print(f"  ✗ 哈希不一致: {rel}")
+            bad += 1
+    if bad:
+        print(f"校验失败：{bad} 个文件不一致")
+        sys.exit(1)
+    print(f"校验通过：{len(plan_files())} 个文件与源端逐字节一致")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--local", metavar="DIR", help="本地/挂载目录目标")
     group.add_argument("--rsync", metavar="TARGET", help="rsync 目标（user@host:/path）")
     parser.add_argument("--apply", action="store_true", help="真正执行（默认 dry-run）")
-    parser.add_argument("--prune", action="store_true", help="删除目标端源端没有的过期文件")
+    parser.add_argument("--prune", action="store_true", help="删除目标端源端没有的过期文件（保护 games.json 与 crypto.key）")
+    parser.add_argument("--verify", action="store_true", help="部署后逐文件 MD5 校验（仅 --local）")
     args = parser.parse_args()
 
     if not os.path.isdir(SERVER_OUTPUT):
@@ -132,6 +158,8 @@ def main():
 
     if args.local:
         deploy_local(args.local, args.apply, args.prune)
+        if args.apply and args.verify:
+            verify_local(args.local)
     else:
         deploy_rsync(args.rsync, args.apply, args.prune)
 

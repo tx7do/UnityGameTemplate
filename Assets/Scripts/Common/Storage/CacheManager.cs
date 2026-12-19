@@ -24,7 +24,9 @@ namespace Common.Storage
         public static long TotalBytes => GameDataBytes + BundleCacheBytes;
 
         /// <summary>
-        /// 清空全部热更缓存（下次启动会重新下载）。返回 false 表示有文件被占用没删干净。
+        /// 清空全部热更缓存（下次启动会重新下载）。
+        /// 返回 false 表示没清干净：热更数据目录有文件被占用，或 Bundle 缓存正在被使用
+        /// （比如游戏场景还加载着）——关闭占用后重试。
         /// </summary>
         public static bool TryClearAll()
         {
@@ -34,15 +36,21 @@ namespace Common.Storage
                 {
                     Directory.Delete(GameDataDir, true);
                 }
-
-                Caching.ClearCache();
-                return true;
             }
             catch (Exception e)
             {
-                Debug.LogError($"[CacheManager] 清理缓存失败: {e.Message}");
+                Debug.LogError($"[CacheManager] 清理热更数据失败: {e.Message}");
                 return false;
             }
+
+            // ClearCache 返回 false = 有 Bundle 正在使用（正在加载/场景引用中），此时不能算成功
+            var bundlesCleared = Caching.ClearCache();
+            if (!bundlesCleared)
+            {
+                Debug.LogWarning("[CacheManager] Bundle 缓存清理失败（可能有资源包正在使用），稍后重试");
+            }
+
+            return bundlesCleared;
         }
 
         /// <summary>目录下所有文件的大小之和（目录不存在返回 0）。</summary>
