@@ -103,6 +103,25 @@ namespace PlayModeTests
         }
 
         [Test]
+        public void SetEnvironment_AppendsToVersionLine_AndSwitchesWithLanguage()
+        {
+            _ui.SetVersions("1.2.0", "20261030");
+            _ui.SetEnvironment("prod");
+
+            Assert.AreEqual("App 1.2.0  |  热更 20261030  |  prod", FindText("Version").text,
+                "配置了环境名时版本行应带上环境");
+
+            Localization.Language = "en";
+            Assert.AreEqual("App 1.2.0  |  Hot 20261030  |  prod", FindText("Version").text,
+                "切语言后环境名保留");
+
+            _ui.SetEnvironment(null);
+            Localization.Language = "zh-CN";
+            Assert.AreEqual("App 1.2.0  |  热更 20261030", FindText("Version").text,
+                "清掉环境名后回到普通版本行");
+        }
+
+        [Test]
         public void SetVersions_NullHot_ShowsBuiltin()
         {
             _ui.SetVersions("1.2.0", null);

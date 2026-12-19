@@ -200,6 +200,12 @@ namespace EditorTools
             var target = EditorUserBuildSettings.activeBuildTarget;
             issues.Add(new DoctorIssue(section, DoctorIssue.Level.Info, $"当前构建平台: {target}"));
 
+            issues.Add(HotUpdateLocalServer.IsRunning
+                ? new DoctorIssue(section, DoctorIssue.Level.Ok,
+                    $"本地热更服务器运行中（端口 {HotUpdateLocalServer.Port}）")
+                : new DoctorIssue(section, DoctorIssue.Level.Info,
+                    "本地热更服务器未运行（菜单 Game/本地热更服务器，进 Play 会自动启动）"));
+
             var backend = PlayerSettings.GetScriptingBackend(
                 NamedBuildTarget.FromBuildTargetGroup(BuildPipeline.GetBuildTargetGroup(target)));
             issues.Add(backend == ScriptingImplementation.IL2CPP
@@ -346,6 +352,51 @@ namespace EditorTools
                         HotUpdateBuildEditor.StreamingDir, "内置");
                 }
             }
+
+            // catalog 版本与主包 bundleVersion 一致性：catalog 以 bundleVersion 命名，
+            // 升了版本号没重打 Addressables，客户端就会拉不到新 catalog（v1.1.0 时差点踩）
+            var catalogDir = Path.Combine("ServerData", EditorUserBuildSettings.activeBuildTarget.ToString());
+            var catalogWarning = CatalogVersionWarning(catalogDir, PlayerSettings.bundleVersion);
+            if (catalogWarning != null)
+            {
+                issues.Add(new DoctorIssue(section, DoctorIssue.Level.Error, catalogWarning,
+                    "菜单 HotUpdate/Addressables/2. Build Addressables 重新构建。"));
+            }
+            else if (Directory.Exists(catalogDir) && Directory.GetFiles(catalogDir, "catalog_*.bin").Length > 0)
+            {
+                issues.Add(new DoctorIssue(section, DoctorIssue.Level.Ok,
+                    $"Addressables catalog 与主包版本一致 (v{PlayerSettings.bundleVersion})"));
+            }
+        }
+
+        /// <summary>
+        /// 校验构建产物里的 catalog 版本与主包版本一致（catalog_{bundleVersion}.bin）。
+        /// 目录不存在或还没有任何 catalog 时返回 null（交给其它检查报告「未打包」）；
+        /// 有 catalog 但没有匹配版本的那份，返回错误文案。
+        /// </summary>
+        internal static string CatalogVersionWarning(string serverDataDir, string bundleVersion)
+        {
+            if (!Directory.Exists(serverDataDir))
+            {
+                return null;
+            }
+
+            var catalogs = Directory.GetFiles(serverDataDir, "catalog_*.bin")
+                .Select(Path.GetFileName)
+                .ToList();
+            if (catalogs.Count == 0)
+            {
+                return null;
+            }
+
+            var expected = $"catalog_{bundleVersion}.bin";
+            if (catalogs.Contains(expected))
+            {
+                return null;
+            }
+
+            return $"ServerData 里的 catalog（{string.Join(", ", catalogs.Take(2))}）与主包版本 v{bundleVersion} 不一致——" +
+                   "改了 bundleVersion 后没有重打 Addressables，客户端会拉不到新 catalog";
         }
 
         private static void CheckGameManifest(string section, List<DoctorIssue> issues,

@@ -106,6 +106,12 @@ namespace Main.Bootstrap
 
             _ui = PatchUI.Create(transform);
             _ui.SetVersions(Application.version, null);
+            // 配置了环境列表（dev/test/prod）且非默认时，版本行带上环境名——
+            // 多套环境下「我连的是哪个环境」一眼可见
+            if (!string.IsNullOrEmpty(_config.ActiveEnvironmentName))
+            {
+                _ui.SetEnvironment(_config.ActiveEnvironmentName);
+            }
 
             // 设置面板（音乐/音效/震动/帧率/语言/缓存）：挂在常驻容器下，右上角「设置」按钮打开。
             // 热更 DLL 还没加载时它就能用，因为数据在 Common 里。

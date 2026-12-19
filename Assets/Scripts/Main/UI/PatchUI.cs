@@ -35,6 +35,7 @@ namespace Main.UI
         private GameObject _updateButton;
         private string _appVersion = string.Empty;
         private string _hotVersion;
+        private string _environment;
         private string _stepKey;      // 当前步骤的文案 key（SetStepKey 设置的，切语言时重新取）
         private object[] _stepArgs;
         private TextMeshProUGUI _titleText;
@@ -204,10 +205,28 @@ namespace Main.UI
         {
             _appVersion = appVersion;
             _hotVersion = hotVersion;
-            var hot = string.IsNullOrEmpty(hotVersion)
+            UpdateVersionText();
+        }
+
+        /// <summary>
+        /// 显示当前服务器环境名（配置了环境列表且非默认时）。
+        /// 多套环境（dev/test/prod）下防止「我连的是哪个环境」的困惑；传 null/空隐藏。
+        /// </summary>
+        public void SetEnvironment(string environment)
+        {
+            _environment = environment;
+            UpdateVersionText();
+        }
+
+        private void UpdateVersionText()
+        {
+            var hot = string.IsNullOrEmpty(_hotVersion)
                 ? Localization.Get("ui.patch.version.builtin")
-                : hotVersion;
-            _versionText.text = DefaultLocalization.Format("ui.patch.version", appVersion, hot);
+                : _hotVersion;
+            var pattern = string.IsNullOrEmpty(_environment)
+                ? "ui.patch.version"
+                : "ui.patch.version.env";
+            _versionText.text = DefaultLocalization.Format(pattern, _appVersion, hot, _environment);
         }
 
         private void OnEnable()
@@ -255,7 +274,7 @@ namespace Main.UI
 
             if (_versionText != null)
             {
-                SetVersions(_appVersion, _hotVersion);
+                UpdateVersionText();
             }
         }
 
