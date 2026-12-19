@@ -245,6 +245,9 @@ HotUpdate.Home.GameMain.ReturnToHall();
 - 「返回大厅」带二次确认，防误触；确认后走 `GameMain.ReturnToHall()`。
 - 「设置」打开的是 Common 的 `SettingsPanel`（与启动期主包面板同一个实例、同一份数据）。
 - 自动暂停（切后台/失焦）时它自动弹出，玩家永远有「继续」可点。
+- 标题下方显示「当前游戏 + 版本」——容器经 `Common.GameModule.GameRuntime`
+  的信息桥（`CurrentGameId` / `CurrentGameVersion`）写入，返回大厅自动清空；
+  矩阵形态下玩家随时知道自己在玩哪个版本。
 - 返回键的处理优先级：设置面板 → 二次确认 → 菜单本身 → 呼出。
 - 不需要就删掉本文件和 `GameMain.Run()` 里那一行。
 

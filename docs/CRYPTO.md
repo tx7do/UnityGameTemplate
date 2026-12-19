@@ -405,6 +405,7 @@ CryptoKeyFetcher.SetKeyFromLogin(loginResponse.cryptoKey, accountId);
 | `EditorTools.ObfuscateSmokeTest.Run` | 混淆生效、字符串被加密 |
 | `EditorTools.VerifyDllTest.Run` | 混淆+加密的 DLL 能解密回有效 PE 并反射到入口 |
 | `EditorTools.EntryNameTest.Run` | 入口名保护：清单存混淆名、按混淆名反射 |
+| `EditorTests.RegistrySignatureTests` | 清单签名：签名/验签往返、篡改检测、JSON 往返 payload 稳定性、特殊字符转义 |
 
 ```bash
 Unity.exe -batchmode -quit -projectPath <工程路径> \
