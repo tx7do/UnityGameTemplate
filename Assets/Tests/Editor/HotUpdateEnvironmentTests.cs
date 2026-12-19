@@ -108,6 +108,11 @@ namespace EditorTests
             Assert.AreEqual("<RSAKeyValue><X/></RSAKeyValue>", _config.RegistryPublicKey);
             Assert.IsTrue(_config.Maintenance);
             Assert.AreEqual("检修中", _config.MaintenanceMessage);
+
+            // message 传 null = 只改开关、保留既有文案
+            _config.SetMaintenance(false);
+            Assert.IsFalse(_config.Maintenance);
+            Assert.AreEqual("检修中", _config.MaintenanceMessage, "null 不应清掉文案");
         }
     }
 

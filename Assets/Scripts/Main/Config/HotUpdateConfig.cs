@@ -160,6 +160,13 @@ namespace Main.Config
 
         // ── 编辑器写入（菜单 / Inspector 用；运行时只读） ────────
 
+        /// <summary>内部测试钩子：设置空闲超时与重试次数（不落 Inspector）。</summary>
+        internal void SetNetworkTuning(int timeoutSeconds, int retries)
+        {
+            requestTimeoutSeconds = Mathf.Clamp(timeoutSeconds, 1, 300);
+            downloadRetries = Mathf.Clamp(retries, 0, 5);
+        }
+
         /// <summary>写入验签公钥（XML）。</summary>
         public void SetRegistryPublicKey(string publicKeyXml)
         {

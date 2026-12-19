@@ -73,6 +73,11 @@ namespace EditorTests
 
             Assert.AreEqual("dev-server-key", Get("/crypto.key"),
                 "没放密钥文件时应返回内置测试密钥（与 Python 版行为一致）");
+
+            // HEAD 同样要拿到兜底密钥的长度信息（不带正文）
+            var (status, body) = SendRaw("HEAD /crypto.key HTTP/1.1");
+            Assert.AreEqual(200, status);
+            Assert.IsEmpty(body);
         }
 
         [Test]

@@ -255,6 +255,24 @@ namespace PlayModeTests
         }
 
         [Test]
+        public void VersionedAndEncrypted_Combined_RoundTripsWithMigration()
+        {
+            // 版本迁移与加密叠加（真实的升级场景）：密文 v1 → 明文迁移 → 密文 v2 落盘
+            SaveSystem.SetEncryptionKey("口令");
+            SaveSystem.SaveVersioned(Key, new Payload { level = 3, title = "旧" }, version: 1);
+
+            var data = SaveSystem.LoadVersioned<Payload>(Key, 2, (fromVersion, json) =>
+            {
+                var payload = JsonUtility.FromJson<Payload>(json);
+                payload.level *= 10;
+                return JsonUtility.ToJson(payload);
+            });
+
+            Assert.IsNotNull(data, "密文 + 迁移叠加应正常工作");
+            Assert.AreEqual(30, data.level);
+        }
+
+        [Test]
         public void DeleteSlot_AlsoRemovesBackups()
         {
             SaveSystem.Save(Key, new Payload { level = 1 });

@@ -191,6 +191,17 @@ namespace PlayModeTests
         }
 
         [Test]
+        public void SetStepKey_FormatArgsMismatch_FallsBackToPatternNotThrow()
+        {
+            // 文案带 {1} 但只给了一个参数：string.Format 抛 FormatException，
+            // 应回退成原始文案而不是崩——换语言改文案时参数个数变了不至于白屏
+            _ui.SetStepKey("ui.patch.step.appTooOld.message", "1.0.0");
+
+            Assert.AreEqual("当前 App 版本 {0} 低于要求的最低版本 {1}，请更新 App 后重试。",
+                FindText("Status").text, "参数不匹配应回退原文案");
+        }
+
+        [Test]
         public void SetStep_Literal_IsNotRefreshedOnLanguageChange()
         {
             _ui.SetStep("自定义步骤");

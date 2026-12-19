@@ -56,6 +56,12 @@ namespace EditorTools
         /// <summary>serve 的目录：项目根/HybridCLRData/ServerOutput/（测试可用 ServeDirOverride 覆盖）。</summary>
         internal static string ServeDirOverride;
 
+        /// <summary>
+        /// 测试注入口：每个 16KB 分块之间的发送延迟（毫秒），0 = 不节流。
+        /// 用于验证客户端的「空闲超时」语义——慢而不断的下载不该被判超时。
+        /// </summary>
+        internal static int ThrottleDelayMs;
+
         public static string ServeDir =>
             ServeDirOverride ?? Path.Combine(Directory.GetCurrentDirectory(), "HybridCLRData", "ServerOutput");
 
@@ -351,7 +357,26 @@ namespace EditorTools
             stream.Write(headBytes, 0, headBytes.Length);
             if (method != "HEAD" && method != "OPTIONS")
             {
-                stream.Write(body, 0, body.Length);
+                if (ThrottleDelayMs > 0 && status == 200 && method != "HEAD" && method != "OPTIONS")
+            {
+                // 节流模式（测试用）：分块发送，块间延迟——模拟慢速但持续进展的网络
+                const int chunkSize = 16 * 1024;
+                for (var offset = 0; offset < body.Length; offset += chunkSize)
+                {
+                    var n = Math.Min(chunkSize, body.Length - offset);
+                    stream.Write(body, offset, n);
+                    stream.Flush();
+                    if (offset + n < body.Length)
+                    {
+                        Thread.Sleep(ThrottleDelayMs);
+                    }
+                }
+
+                RecordLog($"{status}  {method} {path}  ({body.Length} B, throttled {ThrottleDelayMs}ms/chunk)");
+                return;
+            }
+
+            stream.Write(body, 0, body.Length);
             }
 
             stream.Flush();

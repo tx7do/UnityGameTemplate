@@ -54,6 +54,18 @@ namespace PlayModeTests
         }
 
         [UnityTest]
+        public IEnumerator Restart_WithoutLevel_LogsWarning_DoesNotCrash()
+        {
+            // 没有任何关卡时重开：打警告并直接返回，不能把流程带崩
+            GameFlow.UnloadCurrent();
+            yield return null;
+
+            LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex(@"没有当前关卡可重开"));
+            Assert.DoesNotThrow(() => GameFlow.Restart());
+            Assert.IsNull(GameFlow.CurrentScene);
+        }
+
+        [UnityTest]
         public IEnumerator LoadLevel_AfterUnload_WorksNormally()
         {
             GameFlow.LoadLevel(Level1);
