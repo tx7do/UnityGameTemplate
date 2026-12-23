@@ -104,41 +104,52 @@ namespace EditorTools
                 return false;
             }
 
-            // 把原始编译产物重置回 dllDir。
-            //
-            // CompileDll（CompilePlayerScripts）是增量的：源代码没变时它不重写
-            // 输出目录的 DLL。而混淆是原地覆盖 dllDir 的，于是下一轮混淆的输入
-            // 就是上一轮的混淆产物 → 类型名越滚越乱、体积越滚越大。
-            // ScriptAssemblies 里总是本次编译的原始 DLL，拿它重置最可靠。
-            ResetToFreshBuild(dllDir, existing);
+            // 逐 DLL 追踪混淆状态与干净的同平台 Player DLL 备份：
+            // - 若某个 DLL 当前哈希与上次混淆后哈希一致，说明增量 CompileDll 未重写它（它仍是上次混淆产物）；
+            //   当所有 DLL 都未变且 mapping 存在时直接跳过；
+            //   若有其他 DLL 变了需要重跑混淆，则先从 Library/Obfuz/clean-<tag>/ 还原干净的同平台 Player DLL，
+            //   绝不拿带 UNITY_EDITOR 宏的 Library/ScriptAssemblies 覆盖，也绝不对已混淆 DLL 二次混淆。
+            var tag = DirTag(dllDir);
+            var stateDir = Path.Combine("Library", "Obfuz");
+            var cleanDir = Path.Combine(stateDir, "clean-" + tag);
+            Directory.CreateDirectory(stateDir);
+            Directory.CreateDirectory(cleanDir);
 
-            // 防重复混淆。
-            //
-            // 混淆是原地覆盖源目录的，而 CompileDll 每次都会重写源 DLL
-            // （时间戳变、内容却可能已经是上一轮混淆过的）。不做判重的话
-            // 每打包一次就在混淆产物上再叠一层，类型名越滚越乱。
-            //
-            // 判据用「源 DLL 内容哈希」而不是时间戳：哈希相同就说明
-            // 这次编译产出与上次被混淆时一模一样，再混淆就是重复劳动。
-            // 标记里存的是「混淆后」的产物哈希。源目录里的 DLL 与它相同
-            // 就说明当前就是混淆产物，不必再混淆。
-            //
-            // 标记放在 Library/Obfuz 下而不是 dllDir：CompileDll 会重建输出目录，
-            // 放在那儿每次都会被清掉，判重形同虚设。
-            //
-            // 文件名带上 dllDir 的哈希：不同的源目录（比如测试用的临时目录）
-            // 各自独立判重，否则互相覆写标记 → 真打包时误判「已混淆」而跳过。
-            var stamp = Path.Combine("Library", "Obfuz",
-                "hotupdate-obfuscated-" + DirTag(dllDir) + ".md5");
-            Directory.CreateDirectory(Path.GetDirectoryName(stamp));
-            var currentHash = HashFiles(dllDir, existing);
-            if (File.Exists(stamp) && File.ReadAllText(stamp) == currentHash)
+            var allAlreadyObfuscated = true;
+            foreach (var name in existing)
             {
-                // 判重跳过也返回 true：产物确实是混淆过的，
-                // 返回 false 会让调用方以为「没混淆」，进而做错事
-                // （比如把判重跳过当成失败、重跑一遍）。
-                Debug.Log("[Obfuscate] 产物已是混淆过的版本，跳过");
+                var dllPath = Path.Combine(dllDir, name + ".dll");
+                var stampPath = Path.Combine(stateDir, $"obf-{tag}-{name}.md5");
+                var cleanPath = Path.Combine(cleanDir, name + ".dll");
+                var currentHash = HashFile(dllPath);
+                var matchesLastObf = File.Exists(stampPath) && File.ReadAllText(stampPath) == currentHash;
+
+                if (!matchesLastObf)
+                {
+                    allAlreadyObfuscated = false;
+                    // 这是刚由 CompileDll 产出的干净同平台 Player DLL，留一份备份
+                    File.Copy(dllPath, cleanPath, true);
+                }
+            }
+
+            var mappingPath = Path.Combine(Directory.GetCurrentDirectory(), "Assets", "Obfuz", "SymbolObfus", "symbol-mapping.xml");
+            if (allAlreadyObfuscated && File.Exists(mappingPath))
+            {
+                Debug.Log("[Obfuscate] 所有热更 DLL 均为最新混淆产物，跳过");
                 return true;
+            }
+
+            // 需要重新混淆：把尚未重编的已混淆 DLL 还原为干净的同平台 Player 备份，防止二次混淆
+            foreach (var name in existing)
+            {
+                var dllPath = Path.Combine(dllDir, name + ".dll");
+                var stampPath = Path.Combine(stateDir, $"obf-{tag}-{name}.md5");
+                var cleanPath = Path.Combine(cleanDir, name + ".dll");
+                var currentHash = HashFile(dllPath);
+                if (File.Exists(stampPath) && File.ReadAllText(stampPath) == currentHash && File.Exists(cleanPath))
+                {
+                    File.Copy(cleanPath, dllPath, true);
+                }
             }
 
             // 删掉旧 mapping 再混淆。
@@ -185,14 +196,10 @@ namespace EditorTools
                         continue;
                     }
 
-                    File.Copy(src, Path.Combine(dllDir, name + ".dll"), true);
+                    var dst = Path.Combine(dllDir, name + ".dll");
+                    File.Copy(src, dst, true);
+                    File.WriteAllText(Path.Combine(stateDir, $"obf-{tag}-{name}.md5"), HashFile(dst));
                     count++;
-                }
-
-                if (count > 0)
-                {
-                    // 记下混淆后的产物哈希，供下次判重
-                    File.WriteAllText(stamp, HashFiles(dllDir, existing));
                 }
 
                 Debug.Log($"[Obfuscate] 已混淆 {count} 个热更 DLL");
@@ -205,58 +212,16 @@ namespace EditorTools
             }
         }
 
-        /// <summary>把若干 DLL 的字节拼起来算一个哈希，用于判断产物是否与上次一致。</summary>
-        private static string HashFiles(string dir, string[] names)
+        private static string HashFile(string path)
         {
             using var md5 = System.Security.Cryptography.MD5.Create();
-            foreach (var name in names.OrderBy(n => n))
-            {
-                var bytes = File.ReadAllBytes(Path.Combine(dir, name + ".dll"));
-                md5.TransformBlock(bytes, 0, bytes.Length, null, 0);
-            }
-
-            md5.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
-            return BitConverter.ToString(md5.Hash).Replace("-", "");
+            var bytes = File.ReadAllBytes(path);
+            return BitConverter.ToString(md5.ComputeHash(bytes)).Replace("-", "");
         }
 
         private static bool HasGeneratedVm()
         {
             return AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetType(VmTypeName) != null);
-        }
-
-        /// <summary>
-        /// 用 ScriptAssemblies 里的原始编译产物重置 dllDir。
-        ///
-        /// CompileDll 是增量的（源没变就不重写），而混淆是原地覆盖 dllDir，
-        /// 不重置就会在混淆产物上再混淆一次。
-        /// </summary>
-        private static void ResetToFreshBuild(string dllDir, string[] names)
-        {
-            var scriptDir = Path.Combine(
-                Directory.GetCurrentDirectory(), "Library", "ScriptAssemblies");
-            if (!Directory.Exists(scriptDir))
-            {
-                return;
-            }
-
-            foreach (var name in names)
-            {
-                var fresh = Path.Combine(scriptDir, name + ".dll");
-                if (!File.Exists(fresh))
-                {
-                    continue;
-                }
-
-                var target = Path.Combine(dllDir, name + ".dll");
-                try
-                {
-                    File.Copy(fresh, target, true);
-                }
-                catch (Exception e)
-                {
-                    Debug.LogWarning($"[Obfuscate] 重置 {name}.dll 失败: {e.Message}");
-                }
-            }
         }
 
         /// <summary>目录短标识，用于给判重标记文件命名（不同目录互不干扰）。</summary>

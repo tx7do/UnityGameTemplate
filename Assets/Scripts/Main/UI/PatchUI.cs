@@ -92,6 +92,7 @@ namespace Main.UI
         /// <summary>显示当前步骤文本（字面量，不走本地化）。</summary>
         public void SetStep(string step)
         {
+            HideRetry();
             _stepKey = null;
             _stepArgs = null;
             _statusText.text = step;
@@ -104,6 +105,7 @@ namespace Main.UI
         /// </summary>
         public void SetStepKey(string key, params object[] args)
         {
+            HideRetry();
             _stepKey = key;
             _stepArgs = args;
             _statusText.text = FormatStep(key, args);
@@ -158,6 +160,7 @@ namespace Main.UI
         /// <summary>显示确定进度（0~1）。</summary>
         public void SetProgress(float progress)
         {
+            HideRetry();
             _indeterminate = false;
             _targetProgress = Mathf.Clamp01(progress);
         }
@@ -165,7 +168,17 @@ namespace Main.UI
         /// <summary>进入不确定进度模式（该步骤本身没有进度数据时）。</summary>
         public void SetIndeterminate()
         {
+            HideRetry();
             _indeterminate = true;
+        }
+
+        private void HideRetry()
+        {
+            _onRetry = null;
+            if (_retryButton != null)
+            {
+                _retryButton.SetActive(false);
+            }
         }
 
         /// <summary>
@@ -343,10 +356,16 @@ namespace Main.UI
             _transferText = UiBuilder.CreateText(root.transform, "Transfer", 15, SubTextColor, TextAnchor.MiddleCenter);
             UiBuilder.SetBox(_transferText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -64f), new Vector2(600f, 24f));
 
-            var retry = UiBuilder.CreateButton(root.transform, "RetryButton", string.Empty, ButtonColor, () => _onRetry?.Invoke());
+            var retry = UiBuilder.CreateButton(root.transform, "RetryButton", string.Empty, ButtonColor, () =>
+            {
+                var cb = _onRetry;
+                HideRetry();
+                cb?.Invoke();
+            });
             _retryLabel = UiBuilder.FindLabel(retry);
             UiBuilder.SetBox(retry.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -120f), new Vector2(220f, 52f));
             _retryButton = retry.gameObject;
+            _retryButton.SetActive(false);
 
             // 「去更新」：App 版本过低且清单给了商店地址时显示，位置与重试按钮相同（两者不同时出现）
             var update = UiBuilder.CreateButton(root.transform, "UpdateButton", string.Empty, UpdateColor, () => _onUpdate?.Invoke());

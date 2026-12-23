@@ -324,6 +324,37 @@ namespace PlayModeTests
                 "进入重试状态时「去更新」应收起（两者占据同一位置）");
         }
 
+        [Test]
+        public void RetryButton_StartsHidden_AndHidesOnClickOrProgress()
+        {
+            var button = FindButton("RetryButton");
+            Assert.IsFalse(button.gameObject.activeSelf, "启动首帧不应露出重试按钮");
+
+            var clicks = 0;
+            _ui.ShowRetry("失败", () => clicks++);
+            Assert.IsTrue(button.gameObject.activeSelf);
+
+            button.onClick.Invoke();
+            Assert.AreEqual(1, clicks);
+            Assert.IsFalse(button.gameObject.activeSelf, "点击重试后应立即隐藏按钮防连点");
+
+            _ui.ShowRetry("再次失败", () => clicks++);
+            _ui.SetStep("正在加载…");
+            Assert.IsFalse(button.gameObject.activeSelf, "回到正常步骤时应隐藏重试按钮");
+
+            _ui.ShowRetry("再次失败", () => clicks++);
+            _ui.SetStepKey("ui.patch.step.enterGame", "示例游戏");
+            Assert.IsFalse(button.gameObject.activeSelf, "SetStepKey 时也应隐藏重试按钮");
+
+            _ui.ShowRetry("再次失败", () => clicks++);
+            _ui.SetProgress(0.5f);
+            Assert.IsFalse(button.gameObject.activeSelf, "SetProgress 时应隐藏重试按钮");
+
+            _ui.ShowRetry("再次失败", () => clicks++);
+            _ui.SetIndeterminate();
+            Assert.IsFalse(button.gameObject.activeSelf, "SetIndeterminate 时应隐藏重试按钮");
+        }
+
         // ── 辅助 ──────────────────────────────────────────────────
 
         private TextMeshProUGUI FindText(string name)

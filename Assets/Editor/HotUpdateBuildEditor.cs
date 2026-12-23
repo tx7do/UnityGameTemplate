@@ -705,14 +705,23 @@ namespace EditorTools
                 games = new List<GameInfo>()
             };
 
+            var obfuscationEnabled = AddressablesCrypto.CryptoSettings.IsActive
+                && AddressablesCrypto.CryptoSettings.Instance != null
+                && AddressablesCrypto.CryptoSettings.Instance.ObfuscateHotUpdateDlls;
+
             foreach (var def in file.games)
             {
-                // 入口名也参与混淆：容器按混淆名反射调用。
-                // 混淆名从 Obfuz 映射表查（构建期读），写进清单后真名就不出现在 games.json 里了。
-                // 没开混淆的项目查不到映射，原样返回，照常工作。
-                var (entryClass, entryMethod) =
-                    ObfuzMappingReader.ResolveEntry(def.entryClass, def.entryMethod);
-                var exitMethod = ObfuzMappingReader.ResolveMethodName(def.entryClass, def.exitMethod);
+                // 仅在启用混淆时才从 Obfuz 映射表解析混淆入口名，避免残留的旧 symbol-mapping.xml
+                // 在关闭混淆时把 games.json 写成混淆名而与未混淆 DLL 失配。
+                var entryClass = def.entryClass;
+                var entryMethod = def.entryMethod;
+                var exitMethod = def.exitMethod;
+                if (obfuscationEnabled)
+                {
+                    (entryClass, entryMethod) =
+                        ObfuzMappingReader.ResolveEntry(def.entryClass, def.entryMethod);
+                    exitMethod = ObfuzMappingReader.ResolveMethodName(def.entryClass, def.exitMethod);
+                }
 
                 var game = new GameInfo
                 {

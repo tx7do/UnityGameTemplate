@@ -2,6 +2,8 @@ using System;
 using System.IO;
 using System.Text;
 using UnityEngine;
+using UnityEngine.Networking;
+using UnityEngine.ResourceManagement.ResourceLocations;
 using UnityEngine.ResourceManagement.ResourceProviders;
 
 namespace AddressablesCrypto
@@ -35,7 +37,9 @@ namespace AddressablesCrypto
                     return;
                 }
 
-                ProvideDecrypted(provideHandle, provideHandle.Location.InternalId);
+                var internalId = provideHandle.ResourceManager.TransformInternalId(provideHandle.Location);
+                var downloadOnly = provideHandle.Location.GetType().Name.Contains("DownloadOnly");
+                ProvideDecrypted(provideHandle, internalId, downloadOnly);
             }
             catch (Exception e)
             {
@@ -43,31 +47,133 @@ namespace AddressablesCrypto
             }
         }
 
-        private static void ProvideDecrypted(ProvideHandle handle, string internalId)
+        private static void ProvideDecrypted(ProvideHandle handle, string internalId, bool downloadOnly)
         {
-            byte[] file;
-
             if (IsRemote(internalId))
             {
-                file = LoadRemote(internalId);
+                var cachePath = GetCachePath(internalId);
+                if (File.Exists(cachePath))
+                {
+                    if (downloadOnly)
+                    {
+                        handle.Complete<IAssetBundleResource>(null, true, null);
+                        return;
+                    }
+
+                    var cached = File.ReadAllBytes(cachePath);
+                    LoadFromBytes(handle, cached, cachePath);
+                    return;
+                }
+
+                // Provide 运行在 Unity 主线程，使用 UnityWebRequest 异步下载避免阻塞主线程（防 ANR / 看门狗强杀）
+                var req = UnityWebRequest.Get(internalId);
+                req.timeout = 30;
+                var op = req.SendWebRequest();
+                op.completed += _ =>
+                {
+                    try
+                    {
+                        if (req.result != UnityWebRequest.Result.Success)
+                        {
+                            Fail(handle, new Exception($"下载失败 {internalId}: {req.error} (HTTP {req.responseCode})"));
+                            return;
+                        }
+
+                        var bytes = req.downloadHandler.data;
+                        if (bytes == null || bytes.Length == 0)
+                        {
+                            Fail(handle, new Exception($"下载内容为空: {internalId}"));
+                            return;
+                        }
+
+                        WriteCacheAtomic(cachePath, bytes);
+                        if (downloadOnly)
+                        {
+                            handle.Complete<IAssetBundleResource>(null, true, null);
+                            return;
+                        }
+
+                        LoadFromBytes(handle, bytes, cachePath);
+                    }
+                    catch (Exception e)
+                    {
+                        Fail(handle, e);
+                    }
+                    finally
+                    {
+                        req.Dispose();
+                    }
+                };
+                return;
             }
-            else if (File.Exists(internalId))
+
+            if (File.Exists(internalId))
             {
-                file = File.ReadAllBytes(internalId);
+                if (downloadOnly)
+                {
+                    handle.Complete<IAssetBundleResource>(null, true, null);
+                    return;
+                }
+
+                LoadFromBytes(handle, File.ReadAllBytes(internalId), null);
+                return;
             }
-            else
+
+            // Android APK 内 StreamingAssets 路径为 jar:file://（File.Exists 为 false），需经 UnityWebRequest 读入后再解密
+            if (internalId.Contains("://"))
             {
-                // 不是本地文件（可能是别的前缀），交回基类
-                var fallback = AssetBundle.LoadFromFileAsync(internalId);
-                fallback.completed += _ => Complete(handle, fallback.assetBundle);
+                var req = UnityWebRequest.Get(internalId);
+                var op = req.SendWebRequest();
+                op.completed += _ =>
+                {
+                    try
+                    {
+                        if (req.result != UnityWebRequest.Result.Success)
+                        {
+                            Fail(handle, new Exception($"本地包读取失败 {internalId}: {req.error}"));
+                            return;
+                        }
+
+                        if (downloadOnly)
+                        {
+                            handle.Complete<IAssetBundleResource>(null, true, null);
+                            return;
+                        }
+
+                        LoadFromBytes(handle, req.downloadHandler.data, null);
+                    }
+                    catch (Exception e)
+                    {
+                        Fail(handle, e);
+                    }
+                    finally
+                    {
+                        req.Dispose();
+                    }
+                };
+                return;
+            }
+
+            // 其余非常规路径回落到原生异步加载
+            var fallback = AssetBundle.LoadFromFileAsync(internalId);
+            fallback.completed += _ => Complete(handle, fallback.assetBundle);
+        }
+
+        private static void LoadFromBytes(ProvideHandle handle, byte[] file, string cachePathToEvictOnFailure)
+        {
+            if (file == null || file.Length == 0)
+            {
+                TryDeleteCorruptedCache(cachePathToEvictOnFailure);
+                Fail(handle, new Exception("Bundle 字节为空"));
                 return;
             }
 
             // 未加密的旧产物原样加载
             if (!CryptoFileFormat.TryReadHeader(file, file.Length, out _, out _, out _))
             {
-                var raw = AssetBundle.LoadFromStreamAsync(new MemoryStream(file));
-                raw.completed += _ => Complete(handle, raw.assetBundle);
+                var rawStream = new MemoryStream(file);
+                var raw = AssetBundle.LoadFromStreamAsync(rawStream);
+                raw.completed += _ => Complete(handle, raw.assetBundle, rawStream, file, cachePathToEvictOnFailure);
                 return;
             }
 
@@ -76,6 +182,12 @@ namespace AddressablesCrypto
             // 所以这里重新取头长算正文长度。
             var headerSize = CryptoFileFormat.HeaderSizeOf(file);
             var plainLength = file.Length - headerSize;
+            if (plainLength <= 0)
+            {
+                TryDeleteCorruptedCache(cachePathToEvictOnFailure);
+                Fail(handle, new Exception("加密包正文长度为 0（可能已损坏）"));
+                return;
+            }
 
             // DecryptToBody 是就地解密（会改写传入的数组），旧派生回落要用原文，先留一份
             var original = (byte[])file.Clone();
@@ -96,17 +208,25 @@ namespace AddressablesCrypto
             Array.Clear(file, 0, file.Length);
             Array.Clear(original, 0, original.Length);
 
-            var loading = AssetBundle.LoadFromStreamAsync(new MemoryStream(body, 0, plainLength));
+            var stream = new MemoryStream(body, 0, plainLength);
+            var loading = AssetBundle.LoadFromStreamAsync(stream);
             loading.completed += _ =>
             {
-                Complete(handle, loading.assetBundle);
-
-                // 加载完成后清掉明文副本
-                if (loading.assetBundle != null)
-                {
-                    Array.Clear(body, 0, body.Length);
-                }
+                // LZ4 压缩的 AssetBundle 会在后续 LoadAsset 时按需从 Stream 读取，
+                // 因此不能在这里 Clear(body)，而是交由 DecryptedBundleResource 在 Release/Unload 时释放并清零。
+                Complete(handle, loading.assetBundle, stream, body, cachePathToEvictOnFailure);
             };
+        }
+
+        public override void Release(IResourceLocation location, object asset)
+        {
+            if (asset is DecryptedBundleResource resource)
+            {
+                resource.Unload();
+                return;
+            }
+
+            base.Release(location, asset);
         }
 
         // ── 旧派生兼容 ───────────────────────────────────────────
@@ -159,66 +279,119 @@ namespace AddressablesCrypto
             }
         }
 
-        // ── 远程 ──────────────────────────────────────────────────
+        // ── 远程缓存（原子写 + 损坏清理） ─────────────────────────
 
-        private static byte[] LoadRemote(string url)
+        private static string GetCachePath(string url)
         {
-            var cachePath = Path.Combine(Application.persistentDataPath, "crypto-cache", HashOf(url) + ".bundle");
+            return Path.Combine(Application.persistentDataPath, "crypto-cache", HashOf(url) + ".bundle");
+        }
 
-            if (File.Exists(cachePath))
-            {
-                return File.ReadAllBytes(cachePath);
-            }
-
+        private static void WriteCacheAtomic(string cachePath, byte[] bytes)
+        {
             var dir = Path.GetDirectoryName(cachePath);
             if (!string.IsNullOrEmpty(dir))
             {
                 Directory.CreateDirectory(dir);
             }
 
-            // 用 HttpClient 而不是 UnityWebRequest：
-            //
-            // Provide 在工作线程上执行，而 UnityWebRequest 的 isDone 要主线程推进。
-            // 在工作线程里死等一个需要主线程推进的请求 → 可能死锁。
-            //
-            // HttpClient 自带线程，完成不依赖主线程，在工作线程里同步等是安全的。
-            var request = HttpClient.GetAsync(url).GetAwaiter().GetResult();
+            var tempPath = cachePath + ".tmp";
+            using (var fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                fs.Write(bytes, 0, bytes.Length);
+                fs.Flush(true);
+            }
+
+            if (File.Exists(cachePath))
+            {
+                try
+                {
+                    File.Replace(tempPath, cachePath, null);
+                    return;
+                }
+                catch
+                {
+                    File.Delete(cachePath);
+                }
+            }
+
+            File.Move(tempPath, cachePath);
+        }
+
+        private static void TryDeleteCorruptedCache(string cachePath)
+        {
+            if (string.IsNullOrEmpty(cachePath))
+            {
+                return;
+            }
 
             try
             {
-                if (!request.IsSuccessStatusCode)
+                if (File.Exists(cachePath))
                 {
-                    throw new Exception($"下载失败 {url}: HTTP {(int)request.StatusCode}");
+                    File.Delete(cachePath);
                 }
-
-                var bytes = request.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
-                File.WriteAllBytes(cachePath, bytes);
-                return bytes;
             }
-            finally
+            catch
             {
-                request.Dispose();
+                // 清理失败不影响错误上报
             }
         }
 
-        // HttpClient 是线程安全的，多个 Bundle 并行加载时共用一份即可。
-        // UseProxy=false：不走系统代理，避免本地测试被 Clash 等代理劫持 localhost。
-        private static readonly System.Net.Http.HttpClient HttpClient =
-            new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler { UseProxy = false })
-            {
-                Timeout = TimeSpan.FromSeconds(30)
-            };
-
         // ── 工具 ──────────────────────────────────────────────────
 
-        private static void Complete(ProvideHandle handle, AssetBundle bundle)
+        private sealed class DecryptedBundleResource : IAssetBundleResource
+        {
+            private AssetBundle _bundle;
+            private MemoryStream _stream;
+            private byte[] _body;
+
+            public DecryptedBundleResource(AssetBundle bundle, MemoryStream stream, byte[] body)
+            {
+                _bundle = bundle;
+                _stream = stream;
+                _body = body;
+            }
+
+            public AssetBundle GetAssetBundle() => _bundle;
+
+            public void Unload()
+            {
+                if (_bundle != null)
+                {
+                    _bundle.Unload(false);
+                    _bundle = null;
+                }
+
+                if (_stream != null)
+                {
+                    _stream.Dispose();
+                    _stream = null;
+                }
+
+                if (_body != null)
+                {
+                    Array.Clear(_body, 0, _body.Length);
+                    _body = null;
+                }
+            }
+        }
+
+        private static void Complete(ProvideHandle handle, AssetBundle bundle,
+            MemoryStream stream = null, byte[] body = null, string cachePathToEvictOnFailure = null)
         {
             if (bundle != null)
             {
-                handle.Complete(bundle, true, null);
+                handle.Complete<IAssetBundleResource>(new DecryptedBundleResource(bundle, stream, body), true, null);
             }
             else
             {
+                stream?.Dispose();
+                if (body != null)
+                {
+                    Array.Clear(body, 0, body.Length);
+                }
+
+                TryDeleteCorruptedCache(cachePathToEvictOnFailure);
                 Fail(handle, new Exception("AssetBundle 加载失败"));
             }
         }
@@ -243,7 +416,7 @@ namespace AddressablesCrypto
 
         private static void Fail(ProvideHandle handle, Exception e)
         {
-            handle.Complete<AssetBundle>(null, false,
+            handle.Complete<IAssetBundleResource>(null, false,
                 new Exception($"[Crypto] {handle.Location.InternalId} — {e.Message}", e));
         }
     }

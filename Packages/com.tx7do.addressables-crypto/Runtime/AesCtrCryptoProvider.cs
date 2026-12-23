@@ -175,6 +175,8 @@ namespace AddressablesCrypto
         // 等于把密钥的编码长期留在堆上；SHA-256 是定长摘要，不泄露密钥本身。
         private const int MaxCacheEntries = 8;
 
+        private static readonly object CacheLock = new object();
+
         private static readonly System.Collections.Generic.Dictionary<string, byte[]> DerivedCache =
             new System.Collections.Generic.Dictionary<string, byte[]>();
 
@@ -207,10 +209,13 @@ namespace AddressablesCrypto
                     Array.Clear(digest, 0, digest.Length);
                 }
 
-                if (DerivedCache.TryGetValue(cacheKey, out var cached))
+                lock (CacheLock)
                 {
-                    Touch(cacheKey);
-                    return (byte[])cached.Clone();
+                    if (DerivedCache.TryGetValue(cacheKey, out var cached))
+                    {
+                        Touch(cacheKey);
+                        return (byte[])cached.Clone();
+                    }
                 }
 
                 // salt 只跟算法走、与文件无关：这样同一个 key 的 PBKDF2 结果
@@ -232,9 +237,17 @@ namespace AddressablesCrypto
                     using var kdf = new Rfc2898DeriveBytes(baseKey, salt, Pbkdf2Iterations, HashAlgorithmName.SHA256);
                     var derived = kdf.GetBytes(KeySize);
 
-                    DerivedCache[cacheKey] = (byte[])derived.Clone();
-                    CacheOrder.Add(cacheKey);
-                    TrimCache();
+                    lock (CacheLock)
+                    {
+                        if (DerivedCache.TryGetValue(cacheKey, out var old))
+                        {
+                            Array.Clear(old, 0, old.Length);
+                        }
+
+                        DerivedCache[cacheKey] = (byte[])derived.Clone();
+                        Touch(cacheKey);
+                        TrimCache();
+                    }
 
                     return derived;
                 }

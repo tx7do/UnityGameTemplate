@@ -28,9 +28,25 @@ namespace AddressablesCrypto.Editor
 
         protected override TResult BuildDataImplementation<TResult>(AddressablesDataBuilderInput builderInput)
         {
+            // 必须在构建前关闭 Bundle CRC，否则新分组首次打包仍会把明文 CRC 编进 Catalog
+            if (ShouldEncryptBundles())
+            {
+                DisableBundleCrc(builderInput.AddressableSettings);
+            }
+
             var result = base.BuildDataImplementation<TResult>(builderInput);
-            EncryptBundlesAfterBuild(builderInput.AddressableSettings);
+            if (result != null && string.IsNullOrEmpty(result.Error))
+            {
+                EncryptBundlesAfterBuild(builderInput.AddressableSettings);
+            }
+
             return result;
+        }
+
+        private static bool ShouldEncryptBundles()
+        {
+            return CryptoSettings.IsActive
+                   && (CryptoSettings.Instance == null || CryptoSettings.Instance.EncryptBundles);
         }
 
         private static void EncryptBundlesAfterBuild(AddressableAssetSettings settings)
@@ -47,8 +63,6 @@ namespace AddressablesCrypto.Editor
                 Debug.Log($"[Crypto] 跳过 Bundle 加密：{reason}");
                 return;
             }
-
-            DisableBundleCrc(settings);
 
             var count = 0;
             var seen = new System.Collections.Generic.HashSet<string>();

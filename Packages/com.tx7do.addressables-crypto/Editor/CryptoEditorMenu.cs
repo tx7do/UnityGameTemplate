@@ -199,8 +199,23 @@ namespace AddressablesCrypto.Editor
             }
 
             var dir = Path.Combine(Directory.GetCurrentDirectory(), "Assets", "StreamingAssets");
-            var count = CryptoFileEncryptor.EncryptDirectory(dir, "*.dll", key, provider);
-            Debug.Log($"[Crypto] 已加密 {count} 个 DLL");
+            if (!Directory.Exists(dir))
+            {
+                Debug.LogWarning("[Crypto] 跳过：StreamingAssets 目录不存在");
+                return;
+            }
+
+            // 仅加密顶层热更 DLL，绝不递归加密 AOT/ 目录下的 HybridCLR 元数据 DLL
+            var count = 0;
+            foreach (var file in Directory.GetFiles(dir, "*.dll", SearchOption.TopDirectoryOnly))
+            {
+                if (CryptoFileEncryptor.EncryptFile(file, key, provider))
+                {
+                    count++;
+                }
+            }
+
+            Debug.Log($"[Crypto] 已加密 {count} 个顶层热更 DLL（已跳过 AOT/ 目录）");
         }
 
         [MenuItem(MenuRoot + "工具/解密（还原明文，调试用）", priority = 31)]
