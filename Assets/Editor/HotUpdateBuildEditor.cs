@@ -715,12 +715,12 @@ namespace EditorTools
                 // 在关闭混淆时把 games.json 写成混淆名而与未混淆 DLL 失配。
                 var entryClass = def.entryClass;
                 var entryMethod = def.entryMethod;
-                var exitMethod = def.exitMethod;
+                var exitMethod = string.IsNullOrEmpty(def.exitMethod) ? "Exit" : def.exitMethod;
                 if (obfuscationEnabled)
                 {
                     (entryClass, entryMethod) =
                         ObfuzMappingReader.ResolveEntry(def.entryClass, def.entryMethod);
-                    exitMethod = ObfuzMappingReader.ResolveMethodName(def.entryClass, def.exitMethod);
+                    exitMethod = ObfuzMappingReader.ResolveMethodName(def.entryClass, exitMethod);
                 }
 
                 var game = new GameInfo
