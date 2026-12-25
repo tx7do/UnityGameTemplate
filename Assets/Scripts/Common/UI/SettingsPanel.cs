@@ -318,8 +318,16 @@ namespace Common.UI
             }
 
             DisarmCache();
-            CacheManager.TryClearAll();
-            _onCacheCleared?.Invoke();
+            var cleared = CacheManager.TryClearAll();
+            if (cleared)
+            {
+                _onCacheCleared?.Invoke();
+            }
+            else if (_cacheState != null)
+            {
+                var failedText = Localization.Get("ui.settings.cacheFailed");
+                _cacheState.text = failedText == "ui.settings.cacheFailed" ? "清理失败，文件被占用" : failedText;
+            }
             RefreshCache();
         }
 

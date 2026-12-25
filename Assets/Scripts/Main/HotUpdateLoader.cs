@@ -540,9 +540,18 @@ namespace Main
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
             using var request = UnityWebRequest.Get(path);
+            request.timeout = 15;
             var op = request.SendWebRequest();
+            var deadline = System.Diagnostics.Stopwatch.StartNew();
             while (!op.isDone)
             {
+                if (deadline.ElapsedMilliseconds > 15000)
+                {
+                    request.Abort();
+                    log?.Invoke($"[HotUpdateLoader] 读取 StreamingAssets 超时: {path}");
+                    return null;
+                }
+                System.Threading.Thread.Sleep(1);
             }
 
             if (request.result != UnityWebRequest.Result.Success)

@@ -35,7 +35,7 @@ def plan_files():
     for base, _dirs, files in os.walk(addr_root):
         for name in sorted(files):
             full = os.path.join(base, name)
-            plan.append((0, os.path.relpath(full, SERVER_OUTPUT), full))
+            plan.append((0, os.path.relpath(full, SERVER_OUTPUT).replace(os.sep, "/"), full))
     for name in sorted(os.listdir(SERVER_OUTPUT)):
         full = os.path.join(SERVER_OUTPUT, name)
         if os.path.isfile(full):

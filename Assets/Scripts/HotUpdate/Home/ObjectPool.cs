@@ -45,7 +45,15 @@ namespace HotUpdate.Home
         /// <summary>取出一个对象（没有空闲则实例化新的），激活并返回。</summary>
         public GameObject Get(Vector3 position = default, Quaternion rotation = default)
         {
-            var go = _idle.Count > 0 ? _idle.Pop() : Instantiate();
+            GameObject go = null;
+            while (_idle.Count > 0 && go == null)
+            {
+                go = _idle.Pop();
+            }
+            if (go == null)
+            {
+                go = Instantiate();
+            }
             _inUse.Add(go);
 
             go.transform.SetPositionAndRotation(position, rotation);

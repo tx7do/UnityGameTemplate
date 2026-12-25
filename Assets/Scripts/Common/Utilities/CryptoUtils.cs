@@ -12,10 +12,9 @@ namespace Common.Utilities
         /// </summary>
         public static string MD5(string source)
         {
-            var md5 = new MD5CryptoServiceProvider();
+            using var md5 = System.Security.Cryptography.MD5.Create();
             var data = Encoding.UTF8.GetBytes(source);
             var md5Data = md5.ComputeHash(data, 0, data.Length);
-            md5.Clear();
 
             var destString = "";
             foreach (var t in md5Data)
@@ -34,10 +33,9 @@ namespace Common.Utilities
         {
             try
             {
-                var fs = new FileStream(file, FileMode.Open);
-                MD5 md5 = new MD5CryptoServiceProvider();
+                using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+                using var md5 = System.Security.Cryptography.MD5.Create();
                 var retVal = md5.ComputeHash(fs);
-                fs.Close();
 
                 var sb = new StringBuilder();
                 foreach (var t in retVal)

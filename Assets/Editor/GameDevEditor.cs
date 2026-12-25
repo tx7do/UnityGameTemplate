@@ -409,7 +409,7 @@ namespace EditorTools
         public static void ClearLocalSave()
         {
             var dir = Path.Combine(Application.persistentDataPath, "save");
-            if (!Directory.Exists(dir) || Directory.GetFiles(dir).Length == 0)
+            if (!Directory.Exists(dir) || Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Length == 0)
             {
                 Debug.Log($"[Save] 存档目录为空: {dir}");
                 return;

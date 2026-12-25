@@ -120,8 +120,12 @@ namespace HotUpdate.Home
 
             if (handle.Status != AsyncOperationStatus.Succeeded)
             {
-                Debug.LogError($"[GameFlow] 场景加载失败（未标记 Addressable？）: {sceneAddress} " +
-                               $"({handle.OperationException?.Message})");
+                var errMsg = handle.OperationException?.Message;
+                if (handle.IsValid())
+                {
+                    Addressables.Release(handle);
+                }
+                Debug.LogError($"[GameFlow] 场景加载失败（未标记 Addressable？）: {sceneAddress} ({errMsg})");
                 LoadingOverlay.Hide();
                 _switching = false;
                 yield break;

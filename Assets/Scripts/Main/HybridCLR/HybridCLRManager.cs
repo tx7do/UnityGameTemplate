@@ -82,8 +82,19 @@ namespace Main.HybridCLR
         {
             var manifestPath = aotDir + "/aot_files.txt";
             using var manifestReq = UnityWebRequest.Get(manifestPath);
+            manifestReq.timeout = 15;
             manifestReq.SendWebRequest();
-            while (!manifestReq.isDone) { }
+            var manifestSw = System.Diagnostics.Stopwatch.StartNew();
+            while (!manifestReq.isDone)
+            {
+                if (manifestSw.ElapsedMilliseconds > 15000)
+                {
+                    manifestReq.Abort();
+                    Debug.LogWarning($"[HybridClrManager] 读取 AOT 清单超时: {manifestPath}");
+                    return;
+                }
+                System.Threading.Thread.Sleep(1);
+            }
 
             if (manifestReq.result != UnityWebRequest.Result.Success)
             {
@@ -101,8 +112,20 @@ namespace Main.HybridCLR
                 if (string.IsNullOrEmpty(dllName)) continue;
 
                 using var fileReq = UnityWebRequest.Get($"{aotDir}/{dllName}");
+                fileReq.timeout = 15;
                 fileReq.SendWebRequest();
-                while (!fileReq.isDone) { }
+                var fileSw = System.Diagnostics.Stopwatch.StartNew();
+                while (!fileReq.isDone)
+                {
+                    if (fileSw.ElapsedMilliseconds > 15000)
+                    {
+                        fileReq.Abort();
+                        Debug.LogError($"[HybridClrManager] 加载 AOT 超时: {dllName}");
+                        break;
+                    }
+                    System.Threading.Thread.Sleep(1);
+                }
+                if (!fileReq.isDone) continue;
 
                 if (fileReq.result != UnityWebRequest.Result.Success)
                 {
@@ -124,6 +147,12 @@ namespace Main.HybridCLR
         /// </summary>
         private static bool LoadOneAOT(string dllName, byte[] dllBytes)
         {
+            if (dllBytes == null || dllBytes.Length == 0)
+            {
+                Debug.LogWarning($"[HybridClrManager] AOT 元数据为空，跳过: {dllName}");
+                return false;
+            }
+
             var errorCode = RuntimeApi.LoadMetadataForAOTAssembly(dllBytes, HomologousImageMode.SuperSet);
             if (errorCode == LoadImageErrorCode.OK)
             {

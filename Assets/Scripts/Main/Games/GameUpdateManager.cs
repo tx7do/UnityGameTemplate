@@ -497,6 +497,7 @@ namespace Main.Games
         /// </summary>
         internal static bool SwapInStaged(string staging, string current, string previous)
         {
+            var movedCurrent = false;
             try
             {
                 DeleteDirectory(previous);
@@ -511,6 +512,7 @@ namespace Main.Games
                         CopyDirectory(current, previous);
                         DeleteDirectory(current);
                     }
+                    movedCurrent = true;
                 }
 
                 try
@@ -529,6 +531,18 @@ namespace Main.Games
             }
             catch (Exception e)
             {
+                if (movedCurrent && Directory.Exists(previous))
+                {
+                    try
+                    {
+                        DeleteDirectory(current);
+                        Directory.Move(previous, current);
+                    }
+                    catch (Exception rollbackEx)
+                    {
+                        Debug.LogError($"[GameUpdateManager] 回滚 current 失败: {rollbackEx.Message}");
+                    }
+                }
                 Debug.LogError($"[GameUpdateManager] 版本目录切换异常: {e.Message}");
                 return false;
             }

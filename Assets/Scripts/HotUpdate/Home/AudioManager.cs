@@ -113,7 +113,7 @@ namespace HotUpdate.Home
         {
             bgmVolume = Mathf.Clamp01(bgm);
             sfxVolume = Mathf.Clamp01(sfx);
-            _bgm.volume = bgmVolume;
+            _bgm.volume = EffectiveBgmVolume;
             SaveSettings();
         }
 

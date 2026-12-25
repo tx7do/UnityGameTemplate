@@ -146,8 +146,13 @@ namespace EditorTools
                 var stampPath = Path.Combine(stateDir, $"obf-{tag}-{name}.md5");
                 var cleanPath = Path.Combine(cleanDir, name + ".dll");
                 var currentHash = HashFile(dllPath);
-                if (File.Exists(stampPath) && File.ReadAllText(stampPath) == currentHash && File.Exists(cleanPath))
+                if (File.Exists(stampPath) && File.ReadAllText(stampPath) == currentHash)
                 {
+                    if (!File.Exists(cleanPath))
+                    {
+                        Debug.LogError($"[Obfuscate] {name}.dll 已是混淆产物但缺少干净备份 {cleanPath}，拒绝二次混淆");
+                        return false;
+                    }
                     File.Copy(cleanPath, dllPath, true);
                 }
             }

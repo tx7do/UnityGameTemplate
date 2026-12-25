@@ -26,6 +26,7 @@ Addressables Profile 的 Remote.LoadPath 应配置为:
 import sys
 import os
 import functools
+import socket
 import socketserver
 from http.server import SimpleHTTPRequestHandler
 

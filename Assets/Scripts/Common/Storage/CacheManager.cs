@@ -16,12 +16,17 @@ namespace Common.Storage
         /// <summary>Addressables 的 Bundle 缓存目录。</summary>
         public static string BundleCacheDir => Caching.currentCacheForWriting.path;
 
+        /// <summary>加密 Bundle 的磁盘缓存目录（与 AddressablesCrypto 默认目录一致）。</summary>
+        public static string CryptoCacheDir => Path.Combine(Application.persistentDataPath, "crypto-cache");
+
         public static long GameDataBytes => DirectorySize(GameDataDir);
 
         public static long BundleCacheBytes => DirectorySize(BundleCacheDir);
 
-        /// <summary>两项之和（字节）。</summary>
-        public static long TotalBytes => GameDataBytes + BundleCacheBytes;
+        public static long CryptoCacheBytes => DirectorySize(CryptoCacheDir);
+
+        /// <summary>三项之和（字节）。</summary>
+        public static long TotalBytes => GameDataBytes + BundleCacheBytes + CryptoCacheBytes;
 
         /// <summary>
         /// 清空全部热更缓存（下次启动会重新下载）。
@@ -35,6 +40,10 @@ namespace Common.Storage
                 if (Directory.Exists(GameDataDir))
                 {
                     Directory.Delete(GameDataDir, true);
+                }
+                if (Directory.Exists(CryptoCacheDir))
+                {
+                    Directory.Delete(CryptoCacheDir, true);
                 }
             }
             catch (Exception e)

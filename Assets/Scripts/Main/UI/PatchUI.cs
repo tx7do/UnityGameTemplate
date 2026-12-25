@@ -296,6 +296,8 @@ namespace Main.UI
         {
             if (!string.IsNullOrEmpty(message))
             {
+                _stepKey = null;
+                _stepArgs = null;
                 _statusText.text = message;
             }
 

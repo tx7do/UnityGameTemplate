@@ -47,8 +47,18 @@ namespace HotUpdate.Home
         public static CoroutineHandle MoveTo(Transform target, Vector3 to, float duration,
             Ease ease = Ease.OutQuad, Action onComplete = null, bool useUnscaled = true)
         {
+            if (target == null)
+            {
+                return default;
+            }
             var from = target.position;
-            return To(0f, 1f, duration, t => target.position = Vector3.LerpUnclamped(from, to, t),
+            return To(0f, 1f, duration, t =>
+                {
+                    if (target != null)
+                    {
+                        target.position = Vector3.LerpUnclamped(from, to, t);
+                    }
+                },
                 ease, onComplete, useUnscaled);
         }
 
@@ -56,8 +66,18 @@ namespace HotUpdate.Home
         public static CoroutineHandle ScaleTo(Transform target, Vector3 to, float duration,
             Ease ease = Ease.OutQuad, Action onComplete = null, bool useUnscaled = true)
         {
+            if (target == null)
+            {
+                return default;
+            }
             var from = target.localScale;
-            return To(0f, 1f, duration, t => target.localScale = Vector3.LerpUnclamped(from, to, t),
+            return To(0f, 1f, duration, t =>
+                {
+                    if (target != null)
+                    {
+                        target.localScale = Vector3.LerpUnclamped(from, to, t);
+                    }
+                },
                 ease, onComplete, useUnscaled);
         }
 
@@ -65,8 +85,18 @@ namespace HotUpdate.Home
         public static CoroutineHandle FadeTo(CanvasGroup group, float to, float duration,
             Ease ease = Ease.OutQuad, Action onComplete = null, bool useUnscaled = true)
         {
+            if (group == null)
+            {
+                return default;
+            }
             var from = group.alpha;
-            return To(from, to, duration, v => group.alpha = v, ease, onComplete, useUnscaled);
+            return To(from, to, duration, v =>
+                {
+                    if (group != null)
+                    {
+                        group.alpha = v;
+                    }
+                }, ease, onComplete, useUnscaled);
         }
 
         /// <summary>缓动曲线求值（0~1 输入，0~1 输出；OutBack 中段会超过 1）。</summary>

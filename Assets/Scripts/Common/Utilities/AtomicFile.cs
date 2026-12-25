@@ -88,7 +88,25 @@ namespace Common.Utilities
             }
 
             File.Delete(destination);
-            File.Move(source, destination);
+            try
+            {
+                File.Move(source, destination);
+            }
+            catch
+            {
+                if (backup != null && File.Exists(backup))
+                {
+                    try
+                    {
+                        File.Copy(backup, destination, true);
+                    }
+                    catch (Exception)
+                    {
+                        // 尽力恢复备份，原异常继续抛出
+                    }
+                }
+                throw;
+            }
         }
     }
 }

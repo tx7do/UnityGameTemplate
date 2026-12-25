@@ -194,6 +194,13 @@ namespace HotUpdate.Home
             {
                 foreach (var file in Directory.GetFiles(dir, pattern))
                 {
+                    // 槽 0 与全局设置 player_settings.json（及其 .bak/.tmp）同处 save/ 根目录，不得误删
+                    var fileName = Path.GetFileName(file);
+                    if (ClampSlot(slot) == DefaultSlot &&
+                        fileName.StartsWith("player_settings.json", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
                     try
                     {
                         File.Delete(file);

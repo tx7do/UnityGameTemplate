@@ -42,6 +42,7 @@ namespace Main.UI
             canvas.sortingOrder = short.MaxValue; // 压在 PatchUI 之上
 
             go.AddComponent<CanvasScaler>();
+            go.AddComponent<GraphicRaycaster>();
 
             _instance = go.AddComponent<ScreenFader>();
             _instance._group = go.AddComponent<CanvasGroup>();

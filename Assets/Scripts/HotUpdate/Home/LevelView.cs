@@ -75,9 +75,6 @@ namespace HotUpdate.Home
             EventBus.Unsubscribe<SaveEvents.SlotChanged>(OnSlotChanged);
             SceneManager.sceneLoaded -= OnSceneLoaded;
             Localization.LanguageChanged -= OnLanguageChanged;
-
-            // 正在销毁：把仍在飞的补间停掉，否则下一帧它会去碰已经销毁的 RectTransform
-            TweenRunner.StopAll();
         }
 
         private void OnDestroy()
