@@ -141,6 +141,7 @@ namespace Main.Bootstrap
             }
 
             PlayerSettings.Changed -= FrameRate.Apply;
+            UbaAnalytics.Dispose();
         }
 
         /// <summary>等首帧渲染完成后再淡出启动遮罩，避免启动瞬间露出天空盒。</summary>

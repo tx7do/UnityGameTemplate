@@ -29,19 +29,26 @@ namespace Common.Analytics
                 return;
             }
 
-            Init(host, new UbaConfig
+            try
             {
-                Endpoint = cfg.endpoint,
-                AppId = cfg.appId,
-                AppSecret = cfg.appSecret,
-                Path = string.IsNullOrWhiteSpace(cfg.path) ? "/uba/v1/report" : cfg.path,
-                BatchSize = cfg.batchSize > 0 ? cfg.batchSize : 20,
-                FlushInterval = cfg.flushIntervalMs > 0 ? cfg.flushIntervalMs : 5000,
-                MaxRetries = cfg.maxRetries >= 0 ? cfg.maxRetries : 3,
-                Timeout = cfg.timeoutMs > 0 ? cfg.timeoutMs : 8000,
-                RetryBaseDelay = cfg.retryBaseDelayMs > 0 ? cfg.retryBaseDelayMs : 1000,
-                Debug = cfg.debug,
-            });
+                Init(host, new UbaConfig
+                {
+                    Endpoint = cfg.endpoint,
+                    AppId = cfg.appId,
+                    AppSecret = cfg.appSecret,
+                    Path = string.IsNullOrWhiteSpace(cfg.path) ? "/uba/v1/report" : cfg.path,
+                    BatchSize = cfg.batchSize > 0 ? cfg.batchSize : 20,
+                    FlushInterval = cfg.flushIntervalMs > 0 ? cfg.flushIntervalMs : 5000,
+                    MaxRetries = cfg.maxRetries >= 0 ? cfg.maxRetries : 3,
+                    Timeout = cfg.timeoutMs > 0 ? cfg.timeoutMs : 8000,
+                    RetryBaseDelay = cfg.retryBaseDelayMs > 0 ? cfg.retryBaseDelayMs : 1000,
+                    Debug = cfg.debug,
+                });
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"[UBA] init failed: {e.Message}");
+            }
         }
 
         /// <summary>手动初始化 UBA 客户端。</summary>

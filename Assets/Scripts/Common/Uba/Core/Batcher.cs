@@ -20,6 +20,7 @@ namespace Uba
         private readonly Func<ClientInfo?> _getClientInfo;
         private readonly Action<LogLevel, string> _log;
 
+        private const int MaxQueueSize = 500;
         private readonly List<ReportEvent> _queue = new List<ReportEvent>();
         private readonly object _lock = new object();
         private Timer? _timer;
@@ -38,6 +39,10 @@ namespace Uba
         {
             lock (_lock)
             {
+                if (_queue.Count >= MaxQueueSize)
+                {
+                    _queue.RemoveAt(0);
+                }
                 _queue.Add(evt);
                 if (_queue.Count >= _cfg.BatchSize)
                 {

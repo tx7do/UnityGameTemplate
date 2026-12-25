@@ -29,6 +29,7 @@ namespace Uba
         private readonly Batcher _batcher;
         private IContextProvider _context;
         private uint? _userId;
+        private readonly object _superLock = new object();
         private Dictionary<string, string> _superProperties = new Dictionary<string, string>();
 
         public UbaClient(UbaConfig config, IHttpTransport? transport = null, IContextProvider? context = null)
@@ -87,10 +88,19 @@ namespace Uba
 
         public void SetSuperProperties(Dictionary<string, string> props)
         {
-            foreach (var kv in props) _superProperties[kv.Key] = kv.Value;
+            lock (_superLock)
+            {
+                foreach (var kv in props) _superProperties[kv.Key] = kv.Value;
+            }
         }
 
-        public void ClearSuperProperties() => _superProperties.Clear();
+        public void ClearSuperProperties()
+        {
+            lock (_superLock)
+            {
+                _superProperties.Clear();
+            }
+        }
 
         public Task<FlushResult> FlushAsync() => _batcher.FlushAsync();
 
@@ -100,7 +110,11 @@ namespace Uba
 
         private ReportEvent BuildEvent(EventType type, string eventName, Dictionary<string, string>? properties, TrackOptions? options)
         {
-            var merged = Utils.MergeProperties(_superProperties, properties);
+            Dictionary<string, string> merged;
+            lock (_superLock)
+            {
+                merged = Utils.MergeProperties(_superProperties, properties);
+            }
 
             return new ReportEvent
             {
