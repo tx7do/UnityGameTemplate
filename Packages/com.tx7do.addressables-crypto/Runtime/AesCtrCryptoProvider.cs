@@ -274,7 +274,7 @@ namespace AddressablesCrypto
         /// </summary>
         private static byte[] StripFileSalt(byte[] key)
         {
-            if (key == null || key.Length < 4)
+            if (key == null || key.Length <= 4)
             {
                 return key;
             }
@@ -293,7 +293,7 @@ namespace AddressablesCrypto
         /// </summary>
         private static int ReadFileSalt(byte[] key)
         {
-            if (key == null || key.Length < 4)
+            if (key == null || key.Length <= 4)
             {
                 return 0;
             }
