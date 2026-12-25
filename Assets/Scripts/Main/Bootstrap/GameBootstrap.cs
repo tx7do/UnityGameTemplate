@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using Common.Analytics;
 using Common.GameModule;
 using Common.Localization;
 using Common.Settings;
@@ -96,6 +97,7 @@ namespace Main.Bootstrap
 
             _config = HotUpdateConfig.Load();
             GameUpdateManager.Configure(_config);
+            UbaAnalytics.InitFromConfig(this);
 
             // 过渡遮罩挂在容器下（已 DontDestroyOnLoad），与场景切换解耦，用于挡住空白帧
             _fader = ScreenFader.Ensure(transform);
@@ -560,9 +562,14 @@ namespace Main.Bootstrap
 
             if (loadHandle.Status != AsyncOperationStatus.Succeeded)
             {
+                var errMsg = loadHandle.OperationException?.Message;
+                if (loadHandle.IsValid())
+                {
+                    Addressables.Release(loadHandle);
+                }
                 _fader.Reveal();
                 FailRetryable(
-                    $"{gameName} 场景加载失败：\n{loadHandle.OperationException?.Message}\n\n" +
+                    $"{gameName} 场景加载失败：\n{errMsg}\n\n" +
                     $"请确认已执行 Addressables 打包（场景地址 '{effective.scene}'）且服务器已启动。");
                 yield break;
             }
