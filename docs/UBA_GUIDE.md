@@ -1,16 +1,16 @@
-# GoWind UBA 埋点接入指南
+# GoWind UBA Analytics Guide
 
-本模板已在 `Assets/Scripts/Common/Uba/` 集成 **GoWind UBA** C# SDK，并提供统一门面 `Common.Analytics.UbaAnalytics`。
+This template integrates the **GoWind UBA** C# SDK under `Assets/Scripts/Common/Uba/` with a unified facade (`Common.Analytics.UbaAnalytics`).
 
-## 配置方式
+## Configuration
 
-1. 在 Unity 中通过 **Assets → Create → Game → UBA Config** 创建 `Assets/Resources/UbaConfig.asset`。
-2. 填写 `endpoint`、`appId`、`appSecret`，勾选 `enabled`。
-3. 未创建或未启用 `UbaConfig.asset` 时，`UbaAnalytics` 所有调用自动降级为 no-op。
+1. In Unity, create `Assets/Resources/UbaConfig.asset` via **Assets → Create → Game → UBA Config**.
+2. Fill in `endpoint`, `appId`, and `appSecret`, and check `enabled`.
+3. When `Resources/UbaConfig.asset` is missing or disabled, all calls to `UbaAnalytics` safely no-op.
 
-> 生产环境的 `appSecret` 请勿提交到版本库。
+> Do **not** commit production `appSecret` values to source control.
 
-## 调用示例（C#）
+## Usage (C#)
 
 ```csharp
 using System.Collections.Generic;
@@ -22,4 +22,4 @@ UbaAnalytics.ResetUser();
 await UbaAnalytics.FlushAsync();
 ```
 
-`GameBootstrap` 启动时会自动调用 `UbaAnalytics.InitFromConfig(this)`。
+`GameBootstrap` automatically calls `UbaAnalytics.InitFromConfig(this)` on startup.
